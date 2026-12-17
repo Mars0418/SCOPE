@@ -1,0 +1,53 @@
+{
+  "verified": true,
+  "deployment_verified": true,
+  "evidence": {
+    "MVGT": {
+      "paired_test_directory": "/mnt/nas/users/zhuzhenghan/SCOPE/script/experiments/mvgt_exact_fast_v1",
+      "all_inputs_predictions_exact": true,
+      "frames": 128,
+      "repeats": 3
+    },
+    "GFIE": {
+      "summary": "/mnt/nas/users/zhuzhenghan/SCOPE/script/experiments/pipeline_opt_4090_20261122/results/GFIE_roi.json",
+      "sha256": "7dfe767a11606fc7fd01ada7dfd6e341648182248fdee9a5caa567a27c3b5a4e"
+    },
+    "EgoBody": {
+      "summary": "/mnt/nas/users/zhuzhenghan/SCOPE/script/experiments/pipeline_opt_4090_20261122/results/EgoBody_roi.json",
+      "sha256": "3c2fe94ad01988e98591d9cde10361d86ccb33e3efbaa16e5300f63a91569cba"
+    }
+  },
+  "code_sha256": {
+    "README.md": "072810457be4d4072cd72db0df95c9f926e298e958ac742e02bcba948d4c0562",
+    "bench.py": "f8ccd5071d23e9647e242779b5b105cbf580cc14e79d178d34c3d10cc24496e5",
+    "candidate_reuse.py": "e0f2ea30dd776a4743b5d9fc983a0ef587dadfdaf3abae49fd82f9e457ae6a83",
+    "cohort.json": "f36e2f57bc209dc5a20f658681e3aaa3591d5a024110f696e097e5c7dc60bf74",
+    "fast_geometry.py": "1a5c441255368db5f0ffbb12033dd7f6d24d8d9c0b8428d683f3fb5ccd8cfcb1",
+    "fast_geometry_roi.py": "10406e9e7285a88c91a2327e027ae542cd9ac0f93f7605fbd229fa8bc8b557b3",
+    "geometry_optimized.py": "3d9d083491cf4f1ec456a3f4a130c530d533c43111730231229783c6ff116238",
+    "head_roi.py": "44c536f120386050caa91e9ea68a77065ddbba856c09d24d49b1575b7a11ebb2",
+    "mvgt_geometry_fast.py": "0e955e9c583ce3bca8eab52eeb2fc91e3783bce009000e0d682a91fdcbefe8a0",
+    "mvgt_inputs_fast.py": "6c8b19c4d84e79207b5fd507dae6bee84770cb1364d6065390bd713194721b27",
+    "mvgt_pi_fast.py": "50450c25c32a797672dd9a69f4fde3dcc8f435f4d4d033fbbc38e1b70c45dcf0",
+    "mvgt_pixels_fast.py": "2d22cf6c59b54c338f720e0c6553ecb78d0b578f950203bbbe20a4d545da786e",
+    "mvgt_roi.py": "64ca026116e2e09794df3dce3c5cacaaa4e80ef122b2b045a8b6195d45a0605a",
+    "optimized_roi_EgoBody.py": "e2de12034b8611415eea2c491ed43685596cd679411029f1d03e9ef591a567f6",
+    "optimized_roi_GFIE.py": "c710e0e77f7f60066f03bbcc655977b3e30aa9875d1038cae4a8f73b6f35a7c8",
+    "optimized_roi_MVGT.py": "26b18fbc1bbd678d0e70c5ee9268ed5887a5c80caa4c08e534706acc02a07725",
+    "overlap_inputs.py": "fe63ce3fdc76ed6ffa6d51d5111b3232c4bca35ae60a2e4f3c5da91d948d1f60",
+    "pair_count.cpp": "9b45bcea7be511dcc5942a522c0ecb29f9974d2bd0c5965c0a6e0a4bf23bacca",
+    "pair_count.so": "f233f4d2a641c14f3fa21e1fabfec52367cc6e6426c0d5ed5d81189aae776c3c",
+    "parallel_rgb.py": "503b3962158ef3a1c7bcbaf8a926abe47e5f2a018d3bcb5249e295f2aa9af372",
+    "runtime_bootstrap.py": "99f180910064b8a108d0a2ec7e6588acc1a9b20e1f5b5a6e7e9b60549c4b7ac6",
+    "scope_raw.py": "25eba59feb7da604aef09ab8283a5ed04524644821f2c80af596b796e9f35925",
+    "zmin.cpp": "33e368c6ee515bd80e8b1b0d90df6557e18a571eeffe719270c3cc27c536d2b1",
+    "zmin.so": "ca51277ad0e2104946abbf4945684736a30555353b072577bfffe23c393227fa"
+  },
+  "seed": 42,
+  "datasets": [
+    "MVGT",
+    "GFIE",
+    "EgoBody"
+  ],
+  "entry_verification_directory": "/mnt/nas/users/zhuzhenghan/SCOPE/script/experiments/mvgt_exact_fast_v1"
+}

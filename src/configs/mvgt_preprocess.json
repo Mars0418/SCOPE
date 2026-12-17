@@ -1,0 +1,50 @@
+{
+  "project_root": "/mnt/gpu09/disk1/zhuzhenghan/3DCVGTE",
+  "dataset_root": "/mnt/gpu09/disk1/zhuzhenghan/mvgt",
+  "annotations_directory": "Annotations",
+  "train_scenes": [
+    "Commons",
+    "Lab",
+    "Shop"
+  ],
+  "test_scene": "Kitchen",
+  "validation_fraction": 0.1,
+  "seed": 42,
+  "dataset_units_to_m": 1,
+  "coordinate_unit": "raw_calibration_unit",
+  "units_verified": false,
+  "units_note": "Numerical identity only. Official release unit not stated; do not report metres or centimetres from *_m compatibility fields. Head margin uses scene scale ratio.",
+  "image_size": [
+    448,
+    448
+  ],
+  "images_undistorted": true,
+  "rays_grid": 5,
+  "points_per_ray": 48,
+  "spread_degrees": 12,
+  "head_margin_m": 0,
+  "head_margin_scene_fraction": 0.03,
+  "far_surface_percentile": 99.5,
+  "far_plane_source": "DA3 predicted positive finite camera-Z surfaces",
+  "pseudo_in_threshold": 0.5,
+  "pseudo_direction_filter_degrees": 30,
+  "eye_fallback": [
+    0.5,
+    0.4
+  ],
+  "gat_opencv_basis": [
+    -1,
+    -1,
+    1
+  ],
+  "gat_basis_evidence": "Official idiap/gaze3d demo draw_arrow2D dx=-g0,dy=-g1; frontal gaze=[0,0,-1]. Not selected with GT.",
+  "cpu_threads": 6,
+  "query_sampling": "fixed deterministic bins; no per-epoch distance jitter",
+  "gt_policy": "Input head boxes only; GT 2D exported independently; official 3D labels evaluation only",
+  "engineering_defaults": [
+    "head-box eye approximation",
+    "3 percent scene scale head margin",
+    "DA3 far-surface percentile",
+    "deterministic pre-sampling"
+  ]
+}

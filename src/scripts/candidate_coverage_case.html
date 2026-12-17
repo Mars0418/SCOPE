@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<script src="../../plotly.min.js"></script>
+<style>
+*{box-sizing:border-box}body{font:15px/1.6 system-ui,sans-serif;color:#172033;background:#f5f7fb;margin:0;padding:20px;max-width:1600px;margin:auto}a{color:#294faf}h1{font-size:24px;margin:10px 0}h2{font-size:19px;margin:18px 0 8px}p{margin:8px 0}.panel{background:#fff;padding:16px;border:1px solid #d9e0ea;border-radius:9px;margin:14px 0;min-width:0}.controls{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.controls label{display:flex;gap:7px;align-items:center}select,button{font:inherit;padding:7px;border:1px solid #b9c5d8;border-radius:5px;background:white;color:inherit}button{cursor:pointer}.numbers{display:flex;gap:8px 24px;flex-wrap:wrap}.numbers span{display:inline-block}.legend{display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:10px}.legend b{padding-right:4px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.view{min-width:0}.view canvas{width:100%;height:auto;display:block;background:#e5e7eb}.small{font-size:13px;color:#45516a}.warn{color:#a33119}.status{background:#edf2fa;padding:10px;border-radius:5px}summary{cursor:pointer}.js-plotly-plot{min-width:0}code{background:#eaf0f8;padding:2px 4px}@media(max-width:850px){.pair,.views{grid-template-columns:1fr}body{padding:10px}h1{font-size:21px}.panel{padding:9px}}
+</style>
+</head><body>
+<a href="../../index.html">← 返回四场景24例</a>
+<h1>__TITLE__</h1><p><a href="#scene3d">三维位置</a> · <a href="#angles">方向角</a> · <a href="#radial">沿线密度</a> · <a href="#views">六视角</a></p>
+<div class="panel"><div id="metrics" class="numbers"></div><p id="status" class="status"></p><div id="eye" class="small"></div></div>
+<div class="panel">
+<h2>1 · 三维位置：先看GT是否进入视锥，再看实际候选在哪里</h2>
+<div class="controls">
+<label>候选点颜色 <select id="colorMode"><option value="probabilities">模型预测概率 p</option><option value="gt2d_distribution">纯2D标注距离分布 s</option><option value="full_target_distribution">现行训练目标 q</option><option value="roi">ROI：保留/排除</option></select></label>
+<button id="focus">重置三维视角</button>
+</div>
+<p class="small">拖动旋转、滚轮缩放；点击图例开关。实际1200个候选全部保留；方形视锥是连续允许方向，蓝线才是实际25条射线。相机中心默认隐藏。</p>
+__FIG3D__
+<div class="legend">
+<span><b style="color:#c026d3">◆</b>输入眼点</span><span><b style="color:#7c3aed">━</b>预测中心方向</span><span><b style="color:#e11d48">✚</b>3D GT</span><span><b style="color:#16a34a">●</b>最终全局平均</span><span><b style="color:#f59e0b">◆</b>最大概率候选</span><span><b style="color:#0891b2">■</b>最近GT候选</span>
+</div></div>
+<div class="pair">
+<section class="panel"><h2>2 · 方向和角度：25条射线够密吗？</h2><p class="small">横纵各±12°，总宽各24°；是方形而非圆形视锥。射线在正切平面等间隔，角度间隔并非严格相等。GT使用输入眼点为起点。</p><p class="small">“GT距最近连续射线”是在现有25条射线和距离范围上找最近位置。如果它仍很远，只沿现有射线增加点数解决不了离散候选的覆盖问题；全局加权均值不受此下界约束。</p>__ANGLE__</section>
+<section class="panel"><h2>3 · 每条射线沿深度怎样取点？</h2><p class="small">每行一条射线，48点；14个均匀点＋34个表面附近点，无表面提议时回退48个均匀点。红虚线仅表示GT的距离，不表示它在每条射线上。</p>__RADIAL__</section>
+</div>
+<div class="panel"><h2>4 · 六视角投影：最终点落在什么物体上？</h2>
+<div class="controls"><label><input type="checkbox" id="showPoints" checked>候选点</label><label><input type="checkbox" id="showDirection" checked>中心方向与GT连线</label><label><input type="checkbox" id="showRays">25条射线</label><label><input type="checkbox" id="showCone">方形视锥远边界</label><label><input type="checkbox" id="showHead" checked>目标头框</label></div>
+<p class="small">背景与头框均按原标定去畸变。粉红“+”是3D GT重投影，白圈是独立2D标注，两者不保证完全重合。画面外/相机后方的位置只记状态，不强行贴到边缘；射线跨过相机平面时整段略去。图中位置来自真实标定，不是示意图。</p>
+<div id="views" class="views"></div></div>
+<div class="panel"><h2>ROI在这个工程里到底是什么？</h2>
+<p><strong>ROI = Region of Interest，感兴趣区域。</strong>这里指“监督允许的一组3D候选点”，不是头框，也不是裁剪图片。</p>
+<ol><li>把每个候选投影到有效标注视角，按它离二维GT的距离形成软分布，再跨视角平均，得到 <code>s</code>。</li><li>保留 <code>sᵢ &gt; 0.2 × max(s)</code> 的有效候选，这组点就是ROI。<strong>不是保留20%的点，也不是概率必须超过20%。</strong></li><li>ROI外目标概率为0；ROI内主要按“贴近重建表面”的程度分配概率，再归一化得到训练目标 <code>q</code>。</li></ol>
+<p id="roiCount"></p><p class="small">上面的颜色选项可以切换s、ROI、q，直接看粗筛与表面重新排序的变化。GT监督和ROI在这里仅用于诊断；推理模型没有读取测试GT。</p>
+</div>
+<p class="small">选例只用于诊断，不代表各类频率。3D GT/眼点GT只作审查；所有距离单位为raw。<a href="data.json">本例完整数据</a></p>
+<script>
+const data=__DATA__;
+const info=data.info;
+const colorMap=data.colors;
+const names={gt:'3D GT',mean:'最终输出',peak:'最大概率点',nearest:'最近候选',eye:'输入眼点'};
+const fmt=x=>x==null?'无':Number(x).toFixed(2);
+document.getElementById('metrics').innerHTML=[
+['最终3D误差',fmt(info.final_error)+' raw'],['最近可用候选',fmt(info.nearest_error)+' raw'],['最大概率点误差',fmt(info.peak_error)+' raw'],
+['GT距最近连续射线',fmt(info.nearest_ray_distance)+' raw（#'+info.best_ray_index+'）'],['中心方向误差',fmt(info.center_angle)+'°'],['GT水平/竖直角',fmt(info.gt_horizontal_angle)+'° / '+fmt(info.gt_vertical_angle)+'°'],
+['近GT候选数',info.near_count+' / '+info.usable],['5%半径',fmt(info.radius_5pct)+' raw']
+].map(([a,b])=>'<span>'+a+'：<strong>'+b+'</strong></span>').join('');
+document.getElementById('status').textContent='GT '+(info.cone_in?'在':'不在')+'连续方形视锥内；'+(info.covered_5pct?'附近有可用候选。':'附近没有可用候选。')+' GT距输入眼点 '+fmt(info.gt_depth)+'；采样范围 ['+info.interval.map(fmt).join(', ')+'] raw。';
+document.getElementById('eye').textContent='眼点方法：'+info.eye_method+'；眼点定位误差：'+fmt(info.eye_error)+' raw（如有GT）。方向角用“输入眼点→目标GT”计算，因此也会受眼点定位误差影响。';
+document.getElementById('roiCount').textContent='本例ROI保留 '+info.roi_count+' 个候选；其中 '+info.roi_near_count+' 个在GT附近。';
+const viewsRoot=document.getElementById('views');
+const viewCanvases=[],images=[];
+function finite(v){return Array.isArray(v)&&v.every(Number.isFinite);}
+function onImage(uv,z){return z>0&&finite(uv)&&uv.every(x=>x>=0&&x<=1);}
+function cpoint(ctx,uv){return [uv[0]*ctx.canvas.width,uv[1]*ctx.canvas.height];}
+function segment(ctx,a,b,color,width=2,dash=[]){
+ if(!finite(a)||!finite(b))return;
+ const [x,y]=cpoint(ctx,a),[u,v]=cpoint(ctx,b);
+ ctx.save();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);
+ ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();ctx.restore();
+}
+function marker(ctx,uv,key){
+ const [x,y]=cpoint(ctx,uv),r=8;ctx.save();ctx.lineWidth=3;ctx.strokeStyle='#111827';ctx.fillStyle=colorMap[key];
+ ctx.beginPath();
+ if(key==='gt'){ctx.strokeStyle=colorMap[key];ctx.lineWidth=4;ctx.moveTo(x-r,y);ctx.lineTo(x+r,y);ctx.moveTo(x,y-r);ctx.lineTo(x,y+r);ctx.stroke();}
+ else if(key==='peak'||key==='eye'){ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();ctx.fill();ctx.stroke();}
+ else if(key==='nearest'){ctx.rect(x-r/1.3,y-r/1.3,r*1.5,r*1.5);ctx.fill();ctx.stroke();}
+ else{ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();ctx.stroke();}
+ ctx.font='bold 15px system-ui';ctx.lineWidth=3;ctx.strokeStyle='rgba(255,255,255,.95)';ctx.strokeText(names[key],x+11,y-11);ctx.fillStyle='#111827';ctx.fillText(names[key],x+11,y-11);ctx.restore();
+}
+function activeValues(){const mode=document.getElementById('colorMode').value;return data[mode].map(Number);}
+function drawViews(){
+ const values=activeValues(),mode=document.getElementById('colorMode').value,max=Math.max(...values,1e-10);
+ data.views.forEach((view,i)=>{
+  const canvas=viewCanvases[i],ctx=canvas.getContext('2d'),im=images[i];if(!im.complete||!im.naturalWidth)return;
+  ctx.clearRect(0,0,800,600);ctx.drawImage(im,0,0,800,600);
+  if(document.getElementById('showPoints').checked){
+   view.points_uv.forEach((uv,j)=>{
+    if(!onImage(uv,view.points_z[j]))return;
+    const [x,y]=cpoint(ctx,uv),s=Math.sqrt(values[j]/max);
+    ctx.fillStyle=mode==='roi'?(data.roi[j]?'rgba(245,158,11,.65)':'rgba(100,116,139,.16)'):'rgba('+Math.round(45+200*s)+','+Math.round(65+155*s)+','+Math.round(195-150*s)+','+(.08+.65*s)+')';
+    ctx.beginPath();ctx.arc(x,y,mode==='roi'?2:1.3+2*s,0,2*Math.PI);ctx.fill();
+   });
+  }
+  const uv=view.lines_uv,z=view.lines_z;
+  if(document.getElementById('showDirection').checked){
+   if(z[0]>0&&z[1]>0)segment(ctx,uv[0],uv[1],colorMap.direction,3);
+   if(z[0]>0&&z[2]>0)segment(ctx,uv[0],uv[2],colorMap.gt,2,[7,5]);
+  }
+  if(document.getElementById('showRays').checked)for(let k=3;k<28;k++)if(z[0]>0&&z[k]>0)segment(ctx,uv[0],uv[k],'rgba(59,130,246,.5)',1);
+  if(document.getElementById('showCone').checked)for(let k=28;k<uv.length-1;k++)if(z[k]>0&&z[k+1]>0)segment(ctx,uv[k],uv[k+1],'#64748b',2);
+  if(document.getElementById('showHead').checked&&view.head_polygon){const h=view.head_polygon;for(let k=0;k<4;k++)segment(ctx,h[k],h[(k+1)%4],'#60a5fa',2);}
+  if(view.label2d){
+   const [x,y]=cpoint(ctx,view.label2d);
+   ctx.save();ctx.strokeStyle='#111827';ctx.lineWidth=5;ctx.beginPath();ctx.arc(x,y,12,0,2*Math.PI);ctx.stroke();ctx.strokeStyle='white';ctx.lineWidth=3;ctx.stroke();ctx.restore();
+  }
+  Object.entries(view.markers).forEach(([key,m])=>{if(onImage(m.uv,m.z))marker(ctx,m.uv,key);});
+  const outside=Object.entries(view.markers).filter(([key,m])=>!onImage(m.uv,m.z)).map(([key,m])=>names[key]+(m.z<=0?'在相机后方':'在画面外'));
+  document.getElementById('vstatus'+i).textContent=(outside.length?outside.join('；'):'五个关键点都在画面内')+(view.label2d?'；白圈=有效2D GT':'；无有效2D GT坐标');
+ });
+}
+data.views.forEach((v,i)=>{
+ const section=document.createElement('section');section.className='view';section.innerHTML='<h3>'+v.camera+'</h3><canvas width="800" height="600" aria-label="'+v.camera+'候选和预测重投影"></canvas><p class="small" id="vstatus'+i+'">图像加载中…</p>';
+ viewsRoot.appendChild(section);viewCanvases.push(section.querySelector('canvas'));
+ const im=new Image();images.push(im);im.onload=drawViews;im.onerror=()=>{document.getElementById('vstatus'+i).textContent='图像加载失败';};im.src=v.image;
+});
+['showPoints','showDirection','showRays','showCone','showHead'].forEach(id=>document.getElementById(id).addEventListener('change',drawViews));
+document.getElementById('colorMode').addEventListener('change',()=>{
+ const val=activeValues(),mode=document.getElementById('colorMode').value;
+ const title={probabilities:'预测 p',gt2d_distribution:'纯2D s',full_target_distribution:'现行 q',roi:'ROI 0/1'}[mode];
+ Plotly.restyle('scene3d',{'marker.color':[val],'marker.colorscale':[mode==='roi'?[[0,'#94a3b8'],[1,'#f59e0b']]:'Viridis'],'marker.colorbar.title.text':title,'marker.cmin':0,'marker.cmax':Math.max(...val,1e-10),'name':'候选 · '+title},[data.candidate_trace]);
+ drawViews();
+});
+document.getElementById('focus').addEventListener('click',()=>Plotly.relayout('scene3d',{'scene.camera':{eye:{x:1.5,y:-1.8,z:1.2},center:{x:0,y:0,z:0},up:{x:0,y:0,z:1}}}));
+window.addEventListener('resize',()=>['scene3d','angles','radial'].forEach(id=>Plotly.Plots.resize(id)));
+drawViews();
+</script>
+</body></html>

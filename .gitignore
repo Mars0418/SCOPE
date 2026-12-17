@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.so
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.npz
+*.npy
+*.zip
+*.tar.gz
+*.log
+outputs/
+checkpoints/
+data/
+.cache/
+.DS_Store
