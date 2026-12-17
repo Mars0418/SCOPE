@@ -1,8 +1,8 @@
 <h1 align="center">SCOPE</h1>
 <p align="center"><strong>Beyond the Eye of the Beholder: Scene Context and Geometric Priors for 3D Gaze Target Estimation</strong></p>
 
-<p align="center"><img src="docs/assets/gfie-demo.gif" width="800" alt="SCOPE gaze target predictions across a five-second sequence from GFIE"></p>
-<p align="center"><em>GFIE · scene 21 · frames 48–197</em></p>
+<p align="center"><a href="https://github.com/Mars0418/SCOPE/releases/download/paper-demo/SCOPE_demo.mp4"><img src="docs/assets/scope-demo-preview.gif" width="800" alt="Preview of the full SCOPE demonstration"></a></p>
+<p align="center"><a href="https://github.com/Mars0418/SCOPE/releases/download/paper-demo/SCOPE_demo.mp4"><strong>Download the full demo (MP4)</strong></a> · 3 min 57 s · 1080p</p>
 
 SCOPE estimates where a person is looking in a 3D scene. Starting from an eye position and an initial gaze direction, it samples up to 400 candidate points on observed surfaces. A shared network combines their geometry with visual evidence from the available cameras, scores the candidates and returns a probability-weighted 3D position. This final point can lie between observed surfaces.
 
@@ -26,7 +26,7 @@ The CPU example needs PyTorch, NumPy and SciPy. Install `pip install -e '.[prepa
 python examples/forward.py
 ```
 
-The example places 12 candidates in front of two calibrated cameras, runs a randomly initialized model on CPU and prints the decoded 3D point and total probability. It exercises the complete scoring path without a dataset download. The animation above shows a recorded research prediction.
+The example places 12 candidates in front of two calibrated cameras, runs a randomly initialized model on CPU and prints the decoded 3D point and total probability. It exercises the complete scoring path without a dataset download. The preview above shows excerpts from the full paper demo.
 
 ## Predict with a checkpoint
 
