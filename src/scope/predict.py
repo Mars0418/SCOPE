@@ -5,7 +5,7 @@ import json
 import numpy as np
 import torch
 
-from .model import SCOPE
+from .weights import load_model
 
 
 def main():
@@ -14,10 +14,7 @@ def main():
     parser.add_argument("--checkpoint", required=True)
     parser.add_argument("--device", default="cpu")
     args = parser.parse_args()
-    model = SCOPE()
-    weights = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
-    model.load_state_dict(weights.get("state_dict", weights), strict=True)
-    model.to(args.device).eval()
+    model = load_model(args.checkpoint, args.device)
     with np.load(args.frame, allow_pickle=False) as arrays:
         batch = {k: torch.as_tensor(arrays[k], device=args.device)[None] for k in arrays.files}
     with torch.inference_mode():

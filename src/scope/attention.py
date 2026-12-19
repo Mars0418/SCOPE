@@ -14,6 +14,9 @@ def soft_cone(directions, current):
     current = current[:, None, :].expand_as(directions)
     cosine = (directions * current).sum(-1).clamp(-1, 1)
     sine = torch.linalg.vector_norm(torch.cross(directions, current, dim=-1), dim=-1)
+    # Padding may coincide with the eye. atan2(0, 0) has an undefined gradient
+    # even when the corresponding attention weight is masked out.
+    cosine = torch.where((sine == 0) & (cosine == 0), torch.ones_like(cosine), cosine)
     theta = torch.atan2(sine, cosine)
     return 0.02 + 0.98 * torch.exp(-0.5 * (theta / math.radians(15.0)) ** 2)
 
