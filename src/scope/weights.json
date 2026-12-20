@@ -1,0 +1,86 @@
+{
+  "gfie-official-42": {
+    "file": "scope-gfie-official-42.pt",
+    "sha256": "f5e4fe956a5bd7fed30de22b2cfd8f1c4f27c20a88d7aace74dc243897557a0b",
+    "dataset": "gfie",
+    "fold": "official",
+    "seed": 42
+  },
+  "gfie-official-43": {
+    "file": "scope-gfie-official-43.pt",
+    "sha256": "1a76db6abb6fc873a67285efbe7377d0baaaf3d3f07b12bdb07657ef199a16db",
+    "dataset": "gfie",
+    "fold": "official",
+    "seed": 43
+  },
+  "egobody-wearer10-42": {
+    "file": "scope-egobody-wearer10-42.pt",
+    "sha256": "861e266af823d80a54233ad2b951ffbdf76da9ebd4d2c82bba10961e1c451f0e",
+    "dataset": "egobody",
+    "fold": "wearer10",
+    "seed": 42
+  },
+  "egobody-wearer10-43": {
+    "file": "scope-egobody-wearer10-43.pt",
+    "sha256": "9c12a0c014eac1746ae900a75829932d00d5071a8bbbb0d68d65119beab7f0d1",
+    "dataset": "egobody",
+    "fold": "wearer10",
+    "seed": 43
+  },
+  "mvgt-commons-42": {
+    "file": "scope-mvgt-commons-42.pt",
+    "sha256": "1f3db34d660b912e5d47c0712cfe739bdc9eccbe941a97cbd26e518914497fae",
+    "dataset": "mvgt",
+    "fold": "Commons",
+    "seed": 42
+  },
+  "mvgt-commons-43": {
+    "file": "scope-mvgt-commons-43.pt",
+    "sha256": "49bf96ceaa33ba0430e79c964ebd9eae9010486b686ef43852ce34262b37c3b2",
+    "dataset": "mvgt",
+    "fold": "Commons",
+    "seed": 43
+  },
+  "mvgt-kitchen-42": {
+    "file": "scope-mvgt-kitchen-42.pt",
+    "sha256": "b67d2b9cfbc383e5150409c1cdc2a1281637c63fd5f598b29c7db9b7a066b48b",
+    "dataset": "mvgt",
+    "fold": "Kitchen",
+    "seed": 42
+  },
+  "mvgt-kitchen-43": {
+    "file": "scope-mvgt-kitchen-43.pt",
+    "sha256": "bb3ec4535ffea7eeddb6d48a96ce0066fc49546cf2bfdd2bfb67bb81a02dd43b",
+    "dataset": "mvgt",
+    "fold": "Kitchen",
+    "seed": 43
+  },
+  "mvgt-lab-42": {
+    "file": "scope-mvgt-lab-42.pt",
+    "sha256": "3b5ecad8e14d5c1bec614cec40314244bf340092162d005730df3557734a11ae",
+    "dataset": "mvgt",
+    "fold": "Lab",
+    "seed": 42
+  },
+  "mvgt-lab-43": {
+    "file": "scope-mvgt-lab-43.pt",
+    "sha256": "86151620ac01f278b45f58377b7deeef14195238543773161057fddfc2f565ec",
+    "dataset": "mvgt",
+    "fold": "Lab",
+    "seed": 43
+  },
+  "mvgt-shop-42": {
+    "file": "scope-mvgt-shop-42.pt",
+    "sha256": "45676284d9aa0d478fe5e4fef08fadeb7aefdaeb226823059ebbe8a1e16d90a2",
+    "dataset": "mvgt",
+    "fold": "Shop",
+    "seed": 42
+  },
+  "mvgt-shop-43": {
+    "file": "scope-mvgt-shop-43.pt",
+    "sha256": "169ec7e7c4d4c12fcbc5624c3b4ed133c89e6db5ddffc00e3d9a3d62ffc208cc",
+    "dataset": "mvgt",
+    "fold": "Shop",
+    "seed": 43
+  }
+}

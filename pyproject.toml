@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scope-gaze"
+version = "0.1.0"
+description = "Surface candidate scoring for 3D gaze target estimation"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.2", "numpy>=1.24", "scipy>=1.10"]
+
+[project.optional-dependencies]
+preparation = ["opencv-python-headless>=4.8"]
+
+demo = ["matplotlib>=3.7"]
+encoders = ["torchvision", "transformers>=4.50,<5", "einops", "hydra-core", "timm", "iopath", "safetensors"]
+
+[project.scripts]
+scope-download = "scope.weights:main"
+scope-train = "scope.runner:train"
+scope-evaluate = "scope.runner:evaluate"
+scope-prepare = "scope.prepare:main"
+scope-demo = "scope.demo:main"
+scope-predict = "scope.predict:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+scope = ["weights.json"]
