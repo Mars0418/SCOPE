@@ -24,9 +24,9 @@ scope-demo --key mvgt-commons-42 --output gallery.png
 
 ## Trained models
 
-[Complete ZIP](https://github.com/Mars0418/SCOPE/releases/download/scope-v2/SCOPE-v2.zip) · [Complete tar.gz](https://github.com/Mars0418/SCOPE/releases/download/scope-v2/SCOPE-v2.tar.gz) · [SHA-256](https://github.com/Mars0418/SCOPE/releases/download/scope-v2/SHA256SUMS)
+[Complete ZIP](https://github.com/Mars0418/SCOPE/releases/download/scope-v2.1/SCOPE-v2.1.zip) · [Complete tar.gz](https://github.com/Mars0418/SCOPE/releases/download/scope-v2.1/SCOPE-v2.1.tar.gz) · [SHA-256](https://github.com/Mars0418/SCOPE/releases/download/scope-v2.1/SHA256SUMS)
 
-The complete archives are distributed through the private research repository. Both contain source, experiment configurations and all 20 trained scorer checkpoints in checkpoints/. GitHub's automatic source archives contain the source tree alone. Install the third-party encoders separately for raw RGB or RGB-D input.
+The complete archives are distributed through the private research repository. Both contain source, the [EgoBody-10 builder and split index](data_prep/README.md#egobody-10), experiment configurations and all 20 trained scorer checkpoints in checkpoints/. GitHub's automatic source archives contain the source tree alone. Install the third-party encoders separately for raw RGB or RGB-D input.
 
 Each checkpoint contains only the trainable scorer selected by minimum validation loss. Choose the held-out scene for MVGT. The seed columns link to the [GitHub Release](https://github.com/Mars0418/SCOPE/releases/tag/scope-weights-v1). Access follows repository visibility.
 
@@ -79,7 +79,7 @@ model = torch.hub.load('.', 'scope', source='local', key='egobody-wearer10-42')
 | Dataset | Inputs | Configuration |
 |---|---|---|
 | [MVGT](https://www3.cs.stonybrook.edu/~cvl/multiview_gte.html) | Six RGB views, RetinaFace triangulation and Pi3X | [Four folds](configs/mvgt.yaml) |
-| [EgoBody-10](https://huggingface.co/datasets/MarsZZH/EgoBody-10) | Builder selection and targets, Kinect depth and projected proxy boxes | [Held-out wearers](configs/egobody.yaml) |
+| [EgoBody-10](data_prep/README.md#egobody-10) | Local split reconstruction, ray–mesh targets, Kinect depth and proxy head boxes | [Held-out wearers](configs/egobody.yaml) |
 | [GFIE](https://sites.google.com/view/gfie/dataset) | Kinect RGB-D, annotated eye and head box | [Official split](configs/gfie.yaml) |
 | EgoBody-10 → MVGT | Same-seed EgoBody-10 initialization and a fresh Adam optimizer | [Fine-tuning](configs/egobody-to-mvgt.yaml) |
 

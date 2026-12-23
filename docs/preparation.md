@@ -33,7 +33,7 @@ Use the same command with --manifest frames.jsonl in place of --gfie test. Suppl
 
 * Supply undistorted images of equal dimensions and matching intrinsics. RT maps world coordinates to camera coordinates with translation in centimeters. Eye and target coordinates use centimeters. A missing head box is null. At least one camera must see the head.
 * The illustrative constants above are not fitted values. Use the training split's median raw GaT magnitude for r0 and the fitted half-normal angular spread in degrees for sigma_deg. Keep the original sample ID for deterministic ray sampling.
-* For EgoBody-10, supply the device eye reference and aligned RGB camera-Z maps in meters as NumPy arrays. For user-created manifests the generic adapter samples these aligned depths. The paper pipeline uses the original Kinect depth grid and calibrated transformations. Raw Kinect PNG files need conversion and alignment first.
+* For [EgoBody-10](../data_prep/README.md#egobody-10), use the bundled builder and dataset reader directly with the original Kinect PNGs. Only the generic manifest adapter requires pre-aligned RGB camera-Z maps in meters as NumPy arrays.
 * For MVGT, provide six RGB views, the pre-estimated eye and calibration. Omit all depth keys and pass --pi3x with [model.safetensors](https://huggingface.co/yyfz233/Pi3X). Install [Pi3](https://github.com/yyfz/Pi3) so that pi3.models.pi3x is importable. This path requires CUDA with bfloat16 support. Preparation uses camera-center alignment, cross-view support, voxel merging and depth rasterization. Eye detection and triangulation are upstream inputs to this adapter.
 
 ## Prepared files
