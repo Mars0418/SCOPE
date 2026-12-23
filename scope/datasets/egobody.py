@@ -42,6 +42,8 @@ def records(builder, split, config):
                     if box is not None:
                         box = np.clip(box, 0, [1920, 1080, 1920, 1080]).tolist()
                     uv, visible, _ = projection(target, pose, k, dist)
+                    # The sensor transform is stored in FP32 meters before conversion.
+                    pose = pose.astype(np.float32)
                     pose[:3, 3] *= 100
                     camera = dict(K=k.tolist(), RT=pose[:3].tolist())
                     views.append(dict(**camera, rgb=image, depth=row['exo_depth_members'][name],
@@ -64,6 +66,15 @@ def depth_rays(intrinsics, distortion, height, width):
     return np.c_[xy.reshape(-1, 2), np.ones(height*width)].reshape(height, width, 3)
 
 
+def raster_intrinsics(views):
+    # Scale all six slots in FP32, including unused camera slots.
+    k = np.tile(np.eye(3, dtype=np.float32), (6, 1, 1))
+    k[:len(views)] = [view['K'] for view in views]
+    k[:, 0] *= np.float32(256 / 1920)
+    k[:, 1] *= np.float32(192 / 1080)
+    return k
+
+
 def geometry(views, root):
     full, sampled = [], []
     for view in views:
@@ -74,19 +85,20 @@ def geometry(views, root):
         depth = raw.astype('f') * .000125
         rays = depth_rays(tuple(np.ravel(cam['depth_K'])), tuple(np.ravel(cam['depth_distortion'])), *depth.shape)
         pose = np.array(cam['depth_to_master'])
-        world = (rays * depth[..., None]) @ pose[:3, :3].T + pose[:3, 3]
+        xyz = rays * depth[..., None]
         good = (depth >= .1) & (depth <= 8.)
-        full.append(world[good])
-        sampled.append(world[::4, ::4][good[::4, ::4]])
+        full.append(xyz[good] @ pose[:3, :3].T + pose[:3, 3])
+        sub = xyz[::4, ::4][good[::4, ::4]]
+        sampled.append(sub @ pose[:3, :3].T + pose[:3, 3])
     cloud = (np.concatenate(full) * 100).astype('f')
     depths = []
-    for view in views:
+    for view, raster_k in zip(views, raster_intrinsics(views)):
         pose = np.asarray(view['RT'], 'f')
         k = np.diag([256/1920, 192/1080, 1.]) @ view['K']
         cam = cloud @ pose[:, :3].T + pose[:, 3]
         z = cam[:, 2]
         with np.errstate(invalid='ignore', divide='ignore'):
-            uv = (cam @ k.astype('f').T)[:, :2] / z[:, None]
+            uv = (cam @ raster_k.T)[:, :2] / z[:, None]
         valid = (z > 0) & (uv >= 0).all(1) & (uv < [256, 192]).all(1)
         x, y = uv[valid].astype(int).T
         raster = np.full((192, 256), np.inf, 'f')
