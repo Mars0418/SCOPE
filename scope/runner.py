@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import yaml
 import torch
 import numpy as np
 from torch.utils.data import DataLoader
@@ -9,7 +10,7 @@ from torch.nn import functional as F
 
 from .model import SCOPE
 from .supervision import make_loss
-from .weights import load_model
+from .weights import fetch, load_model
 
 
 def batch(paths):
@@ -46,7 +47,7 @@ def epoch(model, paths, args, optimizer=None):
     objective = make_loss(bce)
     total = np.zeros(5)
     distances, angles = [], []
-    for x, y in DataLoader(paths, batch_size=args.batch_size, shuffle=training, collate_fn=batch):
+    for x, y in DataLoader(paths, batch_size=args.batch_size, shuffle=False, collate_fn=batch):
         x, y = [{k: v.to(args.device) for k, v in group.items()} for group in (x, y)]
         y['target_xyz'] = y['target_xyz'].float()
         with torch.set_grad_enabled(training):
@@ -81,10 +82,36 @@ def epoch(model, paths, args, optimizer=None):
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--dataset', required=True, choices=['mvgt', 'gfie', 'egobody'])
-    p.add_argument('--batch-size', type=int, default=8)
+    p.add_argument('--dataset', choices=['mvgt', 'gfie', 'egobody'])
+    p.add_argument('--config', type=Path)
+    p.add_argument('--fold')
+    p.add_argument('--batch-size', type=int)
     p.add_argument('--device', default='cpu')
     return p
+
+
+def parse_run(p):
+    a = p.parse_args()
+    cfg = yaml.safe_load(a.config.read_text()) if a.config else {}
+    name = cfg.get('dataset', a.dataset)
+    dataset = 'mvgt' if name == 'egobody-to-mvgt' else name
+    if not dataset or a.dataset not in (None, dataset):
+        p.error('Specify --dataset or a matching --config')
+    if cfg:
+        if len(cfg['folds']) == 1 and not a.fold:
+            a.fold = next(iter(cfg['folds']))
+        if a.fold not in cfg['folds'] or a.seed not in cfg['seeds']:
+            p.error('Select a fold and seed from the configuration')
+        if (cfg['optimizer'], cfg['selection'], cfg['decoder'], cfg['candidates']) != ('Adam', 'best_loss', 'global_mean', 400):
+            p.error('Unsupported optimizer, selection, decoder or candidate budget')
+    a.dataset = dataset
+    a.batch_size = a.batch_size or cfg.get('batch_size', 8)
+    a.lr = cfg.get('lr', 1e-4)
+    a.patience = cfg.get('patience', 10)
+    a.transfer = name == 'egobody-to-mvgt'
+    if hasattr(a, 'epochs') and a.epochs is None:
+        a.epochs = cfg.get('epochs', 100 if dataset == 'mvgt' else 60)
+    return a
 
 
 def train():
@@ -93,28 +120,36 @@ def train():
     p.add_argument('--val', required=True, type=Path)
     p.add_argument('--output', required=True, type=Path)
     p.add_argument('--seed', default=42, type=int)
-    p.add_argument('--epochs', default=50, type=int)
-    a = p.parse_args()
+    p.add_argument('--epochs', type=int)
+    p.add_argument('--weights', default='checkpoints')
+    a = parse_run(p)
     if a.train.resolve() == a.val.resolve() or a.epochs < 1:
         p.error('Use separate training and validation splits and positive epochs')
     training, validation = files(a.train), files(a.val)
     torch.manual_seed(a.seed)
-    model = SCOPE().to(a.device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=1e-4)
-    best, stale = float('inf'), 0
+    if a.transfer:
+        model = load_model(fetch(f'egobody-wearer10-{a.seed}', a.weights), a.device)
+    else:
+        model = SCOPE().to(a.device)
+    optimizer = torch.optim.Adam(model.parameters(), lr=a.lr)
+    best = best_distance = float('inf')
+    last_improvement = 0
     a.output.mkdir(parents=True, exist_ok=False)
     with (a.output / 'history.jsonl').open('w') as log:
         for step in range(1, a.epochs + 1):
-            tr = epoch(model, training, a, optimizer)
+            order = np.random.default_rng(a.seed + step).permutation(len(training))
+            tr = epoch(model, [training[i] for i in order], a, optimizer)
             val = epoch(model, validation, a)
             row = json.dumps(dict(epoch=step, train=tr, val=val), allow_nan=False)
             print(row, flush=True)
             print(row, file=log, flush=True)
-            stale += 1
+            if val['distance_cm'] is not None and val['distance_cm'] < best_distance:
+                best_distance = val['distance_cm']
+                last_improvement = step
             if val['loss'] < best:
-                best, stale = val['loss'], 0
+                best, last_improvement = val['loss'], step
                 torch.save(dict(state_dict=model.state_dict(), epoch=step, seed=a.seed), a.output / 'best_loss.pt')
-            if stale >= 10:
+            if step - last_improvement >= a.patience:
                 break
 
 
@@ -122,5 +157,14 @@ def evaluate():
     p = parser()
     p.add_argument('--frames', required=True, type=Path)
     p.add_argument('--checkpoint', required=True, type=Path)
-    a = p.parse_args()
-    print(json.dumps(epoch(load_model(a.checkpoint, a.device), files(a.frames), a), allow_nan=False))
+    p.add_argument('--seed', type=int, default=42)
+    p.add_argument('--paper', action='store_true')
+    a = parse_run(p)
+    model = load_model(a.checkpoint, a.device)
+    paths = files(a.frames)
+    if a.paper:
+        from .paper import score
+        result = score(model, paths, a)
+    else:
+        result = epoch(model, paths, a)
+    print(json.dumps(result, allow_nan=False))

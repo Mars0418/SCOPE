@@ -1,6 +1,6 @@
 # Third-party components and data sources
 
-Trained SCOPE checkpoints are separate from the public source package. The following upstream projects supply separate code or weights for raw-frame preparation. Consult each upstream notice for the full terms.
+The trained files in the SCOPE release contain only the learned SCOPE scorer tensors. The following upstream projects supply separate code or weights for raw-frame preparation. Consult each upstream notice for the full terms.
 
 | Component | Role | Upstream terms |
 |---|---|---|
@@ -10,5 +10,7 @@ Trained SCOPE checkpoints are separate from the public source package. The follo
 | [Pi3](https://github.com/yyfz/Pi3) and [Pi3X](https://huggingface.co/yyfz233/Pi3X) | Multi-view RGB reconstruction | [BSD 3-Clause for the repository code](https://github.com/yyfz/Pi3/blob/main/LICENSE). The Pi3X model card specifies CC BY-NC 4.0 for the weights. |
 
 The code also uses PyTorch, torchvision, NumPy, SciPy, OpenCV, Matplotlib, Transformers and related packages listed in [pyproject.toml](pyproject.toml). Install them separately under their own terms.
+
+The [facexlib RetinaFace detector](https://github.com/xinntao/facexlib) supplies optional external model code and parameters for MVGT. The [EgoBody-10 builder](https://huggingface.co/datasets/MarsZZH/EgoBody-10) resolves the selected recordings locally.
 
 Obtain MVGT, GFIE and [EgoBody](https://egobody.ethz.ch/) from the respective providers. The example generator creates synthetic scenes. No downloadable training data, frame archives, calibration collections or frozen feature stores are included.
