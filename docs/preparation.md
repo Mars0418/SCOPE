@@ -41,3 +41,17 @@ Use the same command with --manifest frames.jsonl in place of --gfie test. Suppl
 Each frame has a numeric NPZ containing the [model tensors](inputs.md) and a separate JSON containing sample_id and optional labels. The public interfaces for train and evaluate require target_xyz. Labels can also contain target_valid and common_localization booleans. For in/out supervision include inout and inout_valid arrays of length six, padding missing cameras with false validity. Without these arrays the in/out loss is disabled for those views. Inference reads only NPZ tensors.
 
 Use [dataset readers](../data_prep/README.md) for native inputs and [paper evaluation](evaluation.md) for metric definitions. The generic manifest requires additional eval_views or gaze_uv fields for paper mode.
+
+## Raw-input parity check
+
+We used seed 42 checkpoints on RTX 4090 GPUs. For each fold, we sampled sorted test IDs with valid historical 3D results using Python's random.Random(42).sample: five frames per MVGT scene and 20 each for EgoBody-10 and GFIE. Both pipelines independently read raw images and measured depth where available and recomputed encoders, geometry and candidates. EgoBody-10 used existing synchronized benchmark labels and calibration. This check starts after benchmark construction.
+
+| Test subset | Frames | v2.1 vs. reference (cm) | v2.2 vs. reference (cm) | v2.2 vs. archived predictions (cm) |
+|---|---:|---:|---:|---:|
+| MVGT | 20 | 3.077208 | 0 | 4.1026 |
+| EgoBody-10 | 20 | 0.000063 | 0 | 2.4918 |
+| GFIE | 20 | 0.000017 | 0 | 1.1634 |
+
+Values are mean Euclidean distances **between predictions**, not distances to ground truth. The reference raw pipeline and v2.2 matched exactly on SigLIP2 features at stored precision, rasterized depth, ordered candidates, valid masks, probabilities and decoded points. The archived paper runs used previously prepared inputs. This sample does not establish full-test or cross-hardware equivalence.
+
+Use a fresh process for Pi3X preparation. The encoder setup enables deterministic PyTorch algorithms, disables cuDNN benchmarking and sets a default cuBLAS workspace configuration before CUDA matrix operations. These settings affect the process.

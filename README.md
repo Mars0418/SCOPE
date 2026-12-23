@@ -24,7 +24,7 @@ scope-demo --key mvgt-commons-42 --output gallery.png
 
 ## Trained models
 
-[Complete ZIP](https://github.com/Mars0418/SCOPE/releases/download/scope-v2.1/SCOPE-v2.1.zip) · [Complete tar.gz](https://github.com/Mars0418/SCOPE/releases/download/scope-v2.1/SCOPE-v2.1.tar.gz) · [SHA-256](https://github.com/Mars0418/SCOPE/releases/download/scope-v2.1/SHA256SUMS)
+[Complete ZIP](https://github.com/Mars0418/SCOPE/releases/download/scope-v2.2/SCOPE-v2.2.zip) · [Complete tar.gz](https://github.com/Mars0418/SCOPE/releases/download/scope-v2.2/SCOPE-v2.2.tar.gz) · [SHA-256](https://github.com/Mars0418/SCOPE/releases/download/scope-v2.2/SHA256SUMS)
 
 The complete archives are distributed through the private research repository. Both contain source, the [EgoBody-10 builder and split index](data_prep/README.md#egobody-10), experiment configurations and all 20 trained scorer checkpoints in checkpoints/. GitHub's automatic source archives contain the source tree alone. Install the third-party encoders separately for raw RGB or RGB-D input.
 

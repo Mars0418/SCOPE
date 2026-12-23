@@ -4,7 +4,7 @@ import json
 import yaml
 from .conditioning import undistort_pixel
 from pathlib import Path
-from .encoders import Encoders, resize_rgb
+from .encoders import Encoders, resize_rgb, undistort
 from .datasets.gfie import gfie_rows
 
 import cv2
@@ -39,14 +39,17 @@ def geometry(views, images, K, poses, root, scale, pi):
     from .geometry.reconstruction import reconstruct
     hw = np.array(images[0].shape[:2])
     native = np.stack([resize_rgb(im, v, 448, 336) for im, v in zip(images, views)])
-    kn = np.diag([448/hw[1], 336/hw[0], 1]) @ K
+    raster_k = np.diag([448/hw[1], 448/hw[0], 1]) @ K
+    kn = raster_k.copy()
+    kn[:, 1] *= 336 / 448
+    kn = kn.astype(np.float32)
     g = reconstruct(pi, native, kn, poses)
     valid = g['valid'] & np.isfinite(g['points']).all(-1)
     keep = supported(g['points'], valid, kn, poses)
     cloud = voxel_points(g['points'][keep], scale * .002)
     if len(cloud) > 50000:
         cloud = cloud[np.linspace(0, len(cloud)-1, 50000, dtype=int)]
-    raster_k = np.diag([448/hw[1], 448/hw[0], 1]) @ K
+    raster_k = raster_k.astype(np.float32)
     depths, _ = rasterize_depth(g['points'], valid, raster_k, poses, 448, 448)
     return cloud, depths
 
@@ -66,9 +69,9 @@ def prepare(row, root, encoders):
         v.update(height=im.shape[0], width=im.shape[1])
         if 'calibration' in v:
             v['distortion'] = []
-            rgb = cv2.undistort(rgb, np.asarray(v['K'], float), np.array(v['calibration']['rgb_distortion']))
+            rgb = undistort(rgb, np.asarray(v['K'], float), np.array(v['calibration']['rgb_distortion']))
         elif 'distortion' in v and v['distortion']:
-            rgb = cv2.undistort(rgb, np.asarray(v['K'], float), np.asarray(v['distortion'], float))
+            rgb = undistort(rgb, np.asarray(v['K'], float), np.asarray(v['distortion'], float))
         else:
             v['distortion'] = []
         images.append(rgb)
@@ -89,21 +92,35 @@ def prepare(row, root, encoders):
             crop = np.r_[corners.min(0), corners.max(0)]
             view['undistorted_box'] = crop.tolist()
             detections.append(encoders.eyes.infer(image, crop, {}))
-        cache = dict(K=intrinsics, RT=np.asarray([v['RT'] for v in views]),
+        cache = dict(K=np.asarray(intrinsics, np.float32), RT=np.asarray([v['RT'] for v in views], np.float32),
                      eye_details_json=json.dumps(dict(detections=detections)))
         eye, _ = relaxed_eye(row, cache, {})
     else:
         eye = np.asarray(row['eye_cm'], float)
     K = np.array([v['K'] for v in views], float)
-    rt = np.array([v['RT'] for v in views], float)
+    rt = np.array([v['RT'] for v in views], np.float32)
     poses = np.linalg.inv(np.concatenate([rt, np.tile([0, 0, 0, 1], (n, 1, 1))], 1))
-    centers = -np.einsum("nji,nj->ni", rt[:, :, :3], rt[:, :, 3])
+    centers = np.asarray([-pose[:, :3].T @ pose[:, 3] for pose in rt])
     scale = float(np.linalg.norm(centers - eye, axis=1).mean())
     raw, sem = encoders(images, views, 288 if n == 1 else 384, originals)
     head = np.array([v.get('head_bbox_xyxy') is not None for v in views])
-    direction, detail, _ = fuse_views(views, raw, head, rt, eye, np.linalg.norm(raw, axis=1), row['r0'])
+    kinect = 'calibration' in views[0]
+    if n == 1:
+        raw = raw.astype(float)
+    norms = np.linalg.norm(raw, axis=1)
+    if not kinect:
+        raw = raw / norms[:, None]
+    else:
+        # The training pipeline stored normalized boxes and full intrinsics in FP32.
+        views = [dict(v, K=np.asarray(v['K'], np.float32).tolist()) for v in views]
+        size = np.array([1920, 1080, 1920, 1080])
+        for view in views:
+            box = view['head_bbox_xyxy']
+            if box is not None:
+                view['head_bbox_xyxy'] = ((box / size).astype(np.float32) * size).tolist()
+    direction, detail, _ = fuse_views(views, raw, head, rt, eye, norms, row['r0'])
     if 'calibration' in views[0]:
-        from .datasets.egobody import geometry as kinect_geometry
+        from .datasets.egobody import geometry as kinect_geometry, raster_intrinsics
         cloud, depths, full = kinect_geometry(views, root)
     else:
         cloud, depths = geometry(views, originals, K, poses, root, scale, encoders.pi)
@@ -118,7 +135,9 @@ def prepare(row, root, encoders):
     ih, iw = images[0].shape[:2]
     k = np.tile(np.eye(3, dtype='f'), (6, 1, 1))
     k[:n] = np.diag([w/iw, h/ih, 1]) @ K
-    if n == 1:
+    if kinect:
+        k = raster_intrinsics(views)
+    elif n == 1:
         k[:] = k[0]
     RT = np.tile(np.eye(4, dtype='f')[:3], (6, 1, 1))
     RT[:n] = rt
@@ -135,7 +154,7 @@ def prepare(row, root, encoders):
     support = (valid & (depth > 0) & (mask > .5)).any(1)[0].numpy()
     if not support.any():
         raise ValueError('No valid candidate projections')
-    cond = head_condition(row, eye.astype('f'), direction, RT, detail)
+    cond = head_condition(dict(views=views), eye.astype('f'), direction, RT, detail)
     if 1 < n < 6:
         cond['local_frame'] = local_frame(direction, rt)
     return dict(cond, K=k, RT=RT, image_hw=hw, depth_m=d, depth_valid=d>0,
