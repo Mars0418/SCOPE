@@ -32,7 +32,7 @@ def gallery(key, directory=None, weights='checkpoints', limit=4):
         raise ValueError('limit must be positive')
     if directory is None:
         torch.manual_seed(42)
-        views = {'mvgt': 6, 'egobody': 3, 'gfie': 1}[INDEX[key]['dataset']]
+        views = {'mvgt': 6, 'egobody-to-mvgt': 6, 'egobody': 3, 'gfie': 1}[INDEX[key]['dataset']]
         frames = [(f'Scene {i + 1}', synthetic(views, i % 4)) for i in range(limit)]
         model = SCOPE().eval()
         title = f'Synthetic inputs · {views} views · random weights'

@@ -1,0 +1,40 @@
+dataset: egobody
+seeds:
+- 42
+- 43
+folds:
+  wearer10:
+    train: 76117
+    val: 17058
+    r0: 2.374507427215576
+    sigma_deg: 42.47016541336712
+optimizer: Adam
+lr: 0.0001
+batch_size: 8
+epochs: 60
+patience: 10
+selection: best_loss
+decoder: global_mean
+candidates: 400
+model:
+  rounds: 2
+  occlusion: true
+  semantic_dim: 1152
+  dimension: 128
+  heads: 4
+  gate_gamma: 10.0
+  absolute: true
+  cone: true
+  self_attention: true
+  hard_visibility: true
+  sa:
+    pre_layers: 2
+    post_layers: 1
+    heads: 4
+    ff: 256
+visibility:
+  cone_deg: 1.0
+  margin_scale_fraction: 0.02
+  occluder_rank: 3
+loss: 10*KL + 1*BCE + 10*(1-cos of output/aux direction) + 0*regionCE ; KL target
+  isotropic 3D sigma .05*S

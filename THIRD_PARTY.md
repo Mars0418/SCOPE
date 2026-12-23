@@ -11,4 +11,6 @@ The trained files in the SCOPE release contain only the learned SCOPE scorer ten
 
 The code also uses PyTorch, torchvision, NumPy, SciPy, OpenCV, Matplotlib, Transformers and related packages listed in [pyproject.toml](pyproject.toml). Install them separately under their own terms.
 
+The [facexlib RetinaFace detector](https://github.com/xinntao/facexlib) supplies optional external model code and parameters for MVGT. The [EgoBody-10 builder](https://huggingface.co/datasets/MarsZZH/EgoBody-10) resolves the selected recordings locally.
+
 Obtain MVGT, GFIE and [EgoBody](https://egobody.ethz.ch/) from the respective providers. The example generator creates synthetic scenes. No downloadable training data, frame archives, calibration collections or frozen feature stores are included. The project demo video is a recorded visualization.

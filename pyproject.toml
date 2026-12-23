@@ -8,13 +8,13 @@ version = "0.1.0"
 description = "Surface candidate scoring for 3D gaze target estimation"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["torch>=2.2", "numpy>=1.24", "scipy>=1.10"]
+dependencies = ["torch>=2.2", "numpy>=1.24", "scipy>=1.10", "PyYAML>=6", "Pillow>=9"]
 
 [project.optional-dependencies]
 preparation = ["opencv-python-headless>=4.8"]
 
 demo = ["matplotlib>=3.7"]
-encoders = ["torchvision", "transformers>=4.50,<5", "einops", "hydra-core", "timm", "iopath", "safetensors"]
+encoders = ["torchvision", "transformers>=4.50,<5", "einops", "hydra-core", "timm", "iopath", "safetensors", "facexlib"]
 
 [project.scripts]
 scope-download = "scope.weights:main"
@@ -25,7 +25,8 @@ scope-demo = "scope.demo:main"
 scope-predict = "scope.predict:main"
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["."]
+include = ["scope", "scope.*"]
 
 [tool.setuptools.package-data]
 scope = ["weights.json"]

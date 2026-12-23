@@ -1,12 +1,12 @@
 <h1 align="center">SCOPE</h1>
 <p align="center"><strong>Beyond the Eye of the Beholder: Scene Context and Geometric Priors for 3D Gaze Target Estimation</strong></p>
 
-<p align="center"><a href="https://github.com/Mars0418/SCOPE/releases/download/paper-demo/SCOPE_demo.mp4"><img src="docs/assets/scope-demo-preview.gif" width="800" alt="Preview of the full SCOPE demonstration"></a></p>
+<p align="center"><a href="https://github.com/Mars0418/SCOPE/releases/download/paper-demo/SCOPE_demo.mp4"><img src="assets/demo.gif" width="800" alt="Preview of the full SCOPE demonstration"></a></p>
 <p align="center"><a href="https://github.com/Mars0418/SCOPE/releases/download/paper-demo/SCOPE_demo.mp4"><strong>Download the full demo (MP4)</strong></a> · 3 min 57 s · 1080p</p>
 
 SCOPE estimates where a person is looking in a 3D scene. Starting from an eye position and an initial gaze direction, it samples up to 400 candidate points on observed surfaces. A shared network combines their geometry with visual evidence from the available cameras, scores the candidates and returns a probability-weighted 3D position. This final point can lie between observed surfaces.
 
-[Quick start](#quick-start) · [Models](#trained-models) · [Data preparation](docs/preparation.md) · [Training and evaluation](#training-and-evaluation) · [Citation](#citation)
+[Quick start](#quick-start) · [Models](#trained-models) · [Data preparation](data_prep/README.md) · [Training and evaluation](#training-and-evaluation) · [Citation](#citation)
 
 ## Quick start
 
@@ -20,11 +20,15 @@ Use Python 3.10+ and a matching PyTorch installation. [Reference versions](envir
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[demo]'
-python examples/forward.py
+python assets/examples/forward.py
 scope-demo --key mvgt-commons-42 --output gallery.png
 ~~~
 
 ## Trained models
+
+[Complete ZIP](https://github.com/Mars0418/SCOPE/releases/download/scope-v2/SCOPE-v2.zip) · [Complete tar.gz](https://github.com/Mars0418/SCOPE/releases/download/scope-v2/SCOPE-v2.tar.gz) · [SHA-256](https://github.com/Mars0418/SCOPE/releases/download/scope-v2/SHA256SUMS)
+
+Both complete archives contain source, experiment configurations and all 20 trained scorer checkpoints in checkpoints/. GitHub's automatic source archives contain the source tree alone. Install the third-party encoders separately for raw RGB or RGB-D input.
 
 Each checkpoint contains only the trainable scorer selected by minimum validation loss. Choose the held-out scene for MVGT. The seed columns link to the [GitHub Release](https://github.com/Mars0418/SCOPE/releases/tag/scope-weights-v1). Access follows repository visibility.
 
@@ -36,15 +40,20 @@ Each checkpoint contains only the trainable scorer selected by minimum validatio
 | MVGT | Shop | [mvgt-shop-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-mvgt-shop-42.pt) | [mvgt-shop-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-mvgt-shop-43.pt) |
 | EgoBody-10 | wearer10 | [egobody-wearer10-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-wearer10-42.pt) | [egobody-wearer10-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-wearer10-43.pt) |
 | GFIE | official | [gfie-official-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-gfie-official-42.pt) | [gfie-official-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-gfie-official-43.pt) |
+| EgoBody-10 → MVGT fine-tuning | Commons | [egobody-to-mvgt-commons-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-commons-42.pt) | [egobody-to-mvgt-commons-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-commons-43.pt) |
+| EgoBody-10 → MVGT fine-tuning | Kitchen | [egobody-to-mvgt-kitchen-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-kitchen-42.pt) | [egobody-to-mvgt-kitchen-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-kitchen-43.pt) |
+| EgoBody-10 → MVGT fine-tuning | Lab | [egobody-to-mvgt-lab-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-lab-42.pt) | [egobody-to-mvgt-lab-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-lab-43.pt) |
+| EgoBody-10 → MVGT fine-tuning | Shop | [egobody-to-mvgt-shop-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-shop-42.pt) | [egobody-to-mvgt-shop-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-shop-43.pt) |
 
 ### Download and run
 
-Install [GitHub CLI](https://cli.github.com/) and authenticate with an account that has repository access. The downloader verifies each SHA-256 against the [checkpoint index](src/scope/weights.json). For offline use, save the linked files under their original filenames in checkpoints/.
+Install [GitHub CLI](https://cli.github.com/) and authenticate with an account that has repository access. The downloader verifies each SHA-256 against the [checkpoint index](scope/weights.json). For offline use, save the linked files under their original filenames in checkpoints/.
 
 ~~~bash
 gh auth login
 scope-download --dataset gfie --seed 42
 scope-download --dataset mvgt --fold Commons
+scope-download --dataset egobody-to-mvgt --fold Commons --seed 42
 scope-download --dataset all
 ~~~
 
@@ -67,35 +76,40 @@ model = torch.hub.load('.', 'scope', source='local', key='egobody-wearer10-42')
 
 ## Data preparation
 
-[Setup and input conventions](docs/preparation.md) · [Tensor reference](docs/inputs.md)
+[Dataset preparation](data_prep/README.md) · [Tensor reference](docs/inputs.md) · [Metric definitions and replay](docs/evaluation.md)
 
-| Dataset | Geometry and person inputs | Entry point |
+| Dataset | Inputs | Configuration |
 |---|---|---|
-| GFIE | Single Kinect RGB-D view, annotated eye and head box | Official split reader with --gfie |
-| MVGT | Calibrated RGB cameras, Pi3X reconstruction and an estimated eye | Calibrated frame manifest with --pi3x |
-| EgoBody-10 | Device reference and calibrated RGB-D observations | Frame manifest with aligned depth |
-
-The multi-view interface expects camera calibration, head boxes and an eye estimate. The repository does not bundle the original dataset-specific calibration, detector or split-building pipelines. GFIE can be prepared directly from its official files. See the [input guide](docs/preparation.md) for constraints on reproducing the original experiments.
+| [MVGT](https://www3.cs.stonybrook.edu/~cvl/multiview_gte.html) | Six RGB views, RetinaFace triangulation and Pi3X | [Four folds](configs/mvgt.yaml) |
+| [EgoBody-10](https://huggingface.co/datasets/MarsZZH/EgoBody-10) | Builder selection and targets, Kinect depth and projected proxy boxes | [Held-out wearers](configs/egobody.yaml) |
+| [GFIE](https://sites.google.com/view/gfie/dataset) | Kinect RGB-D, annotated eye and head box | [Official split](configs/gfie.yaml) |
+| EgoBody-10 → MVGT | Same-seed EgoBody-10 initialization and a fresh Adam optimizer | [Fine-tuning](configs/egobody-to-mvgt.yaml) |
 
 ## Training and evaluation
 
-Prepare independent train, validation and test folders first. The scorer uses Adam, batches of eight and validation-loss selection. The example below trains one GFIE model. Use a fresh output folder for each run. Add --device cuda for GPU execution.
+Install the package in editable mode first. Use a new output directory for each training run. Add --device cuda to run on GPU. The trainer selects the lowest validation loss and stops after ten epochs without improvement in either loss or 3D distance.
 
 ~~~bash
-scope-train --dataset gfie --train frames/gfie/train --val frames/gfie/valid --seed 42 --output runs/gfie-42
-scope-evaluate --dataset gfie --frames frames/gfie/test --checkpoint runs/gfie-42/best_loss.pt
+python scripts/train.py --config configs/gfie.yaml --train frames/gfie/train --val frames/gfie/val --seed 42 --output runs/gfie-42
+python scripts/train.py --config configs/egobody-to-mvgt.yaml --fold Commons --train frames/mvgt/Commons/train --val frames/mvgt/Commons/val --seed 42 --output runs/transfer-42-commons
+python scripts/evaluate.py --config configs/gfie.yaml --frames frames/gfie/test --checkpoint runs/gfie-42/best_loss.pt --seed 42 --paper
+python scripts/aggregate.py configs/mvgt.yaml docs/reference/mvgt.jsonl
 ~~~
 
-The evaluator reports frame counts, 3D distance in centimeters, point-based angular error in degrees and the supervised loss. For MVGT evaluate each held-out scene with its matching checkpoint. Average the four scene means per seed, then average across seeds.
+Use the [evaluation guide](docs/evaluation.md) for baseline depth fallback, ray intersections, per-view AP, and fold and seed aggregation. Reference summaries come from archived predictions. Raw input preparation has been checked on individual frames. Full retraining and full raw-data replay remain unverified.
+
+## Architecture
+
+![SCOPE architecture](assets/architecture.png)
 
 ## Code guide
 
 | Module | Purpose |
 |---|---|
-| [Preparation](src/scope/prepare.py) and [conditioning](src/scope/conditioning.py) | GaT, SigLIP2, initial direction fusion and head features |
-| [Geometry](src/scope/geometry) | Reconstruction, visibility, surface sampling and projection |
-| [Model](src/scope/model.py) and [attention](src/scope/attention.py) | View fusion, candidate context, person–candidate interaction and decoding |
-| [Supervision](src/scope/supervision.py) and [training](src/scope/runner.py) | Target distributions, optimization and evaluation |
+| [Preparation](scope/prepare.py) and [conditioning](scope/conditioning.py) | GaT, SigLIP2, initial direction fusion and head features |
+| [Geometry](scope/geometry) | Reconstruction, visibility, surface sampling and projection |
+| [Model](scope/model.py) and [attention](scope/attention.py) | View fusion, candidate context, person–candidate interaction and decoding |
+| [Supervision](scope/supervision.py) and [training](scope/runner.py) | Target distributions, optimization and evaluation |
 
 Run the CPU checks with `python -m unittest discover -s tests`.
 
@@ -112,4 +126,4 @@ For the software, cite the exact revision used in your work.
 
 ## Acknowledgments and terms
 
-SCOPE uses [GaT](https://github.com/idiap/gaze3d), [Omnivore](https://github.com/facebookresearch/omnivore), [SigLIP 2](https://huggingface.co/google/siglip2-so400m-patch16-512) and [Pi3X](https://github.com/yyfz/Pi3). See [third-party terms](THIRD_PARTY.md) and the [SCOPE rights notice](LICENSE). All rights reserved for the original code and SCOPE checkpoints.
+SCOPE uses [GaT](https://github.com/idiap/gaze3d), [Omnivore](https://github.com/facebookresearch/omnivore), [SigLIP 2](https://huggingface.co/google/siglip2-so400m-patch16-512) and [Pi3X](https://github.com/yyfz/Pi3). See [third-party terms](THIRD_PARTY.md) and the [Apache License 2.0](LICENSE) for original SCOPE software. SCOPE checkpoints and demo media are separately reserved. Contact the authors for permission to redistribute them.

@@ -1,6 +1,6 @@
 # Preparing a frame
 
-All views of a frame describe the same person and instant. Keep their order consistent between feature maps, camera matrices, head inputs and depths. The command-line predictor accepts a NumPy archive without a batch axis; the Python model takes the same arrays with a leading batch axis. The synthetic [two-camera example](../examples/forward.py) constructs every field.
+All views of a frame describe the same person and instant. Keep their order consistent between feature maps, camera matrices, head inputs and depths. The command-line predictor accepts a NumPy archive without a batch axis; the Python model takes the same arrays with a leading batch axis. The synthetic [two-camera example](../assets/examples/forward.py) constructs every field.
 
 | Array | Shape for one frame | Convention |
 |---|---|---|
@@ -11,11 +11,11 @@ All views of a frame describe the same person and instant. Keep their order cons
 | `K`, `RT`, `image_hw` | V × 3 × 3, V × 3 × 4, V × 2 | Intrinsics for the image raster, world-to-camera extrinsics and (height, width) |
 | `depth_m`, `depth_valid` | V × H × W each | Aligned camera-Z raster and valid pixels |
 | `head_uv`, `head_point_valid` | V × 9 × 2, V × 9 | Normalized image coordinates for a 3 × 3 head-box grid and valid samples |
-| `head_metadata`, `head_valid` | V × 10, V | Per-view head evidence and presence flag from [conditioning.py](../src/scope/conditioning.py) |
+| `head_metadata`, `head_valid` | V × 10, V | Per-view head evidence and presence flag from [conditioning.py](../scope/conditioning.py) |
 
 **Length units.** The scorer returns the same unit as its candidate coordinates. Keep depths, translations, eyes, points and scale consistent. Some original checkpoint pipelines supplied centimeters even for keys ending in `_m`. Preserve the dataset convention when reproducing a trained checkpoint. The default surface sampler uses a 15 **centimeter** head exclusion radius.
 
-**From observations to tensors.** For calibrated RGB views, [reconstruction.py](../src/scope/geometry/reconstruction.py) takes a loaded Pi3X model, images, intrinsics and camera-to-world poses. It rejects low-confidence estimates and depth edges, then aligns the cloud to the calibration. [multiview.py](../src/scope/geometry/multiview.py) implements cross-view support, voxel merging and nearest-surface depth rasterization. For measured RGB-D, backproject valid depth in its calibrated camera frame and align it to the RGB camera before computing visibility.
+**From observations to tensors.** For calibrated RGB views, [reconstruction.py](../scope/geometry/reconstruction.py) takes a loaded Pi3X model, images, intrinsics and camera-to-world poses. It rejects low-confidence estimates and depth edges, then aligns the cloud to the calibration. [multiview.py](../scope/geometry/multiview.py) implements cross-view support, voxel merging and nearest-surface depth rasterization. For measured RGB-D, backproject valid depth in its calibrated camera frame and align it to the RGB camera before computing visibility.
 
 Use the frozen head model's raw vectors and their original norms for initial-direction fusion. The fusion function expects the valid-head views in camera order, a training-split magnitude reference, and per-view intrinsics, distortion and head box. The sampler takes a frame ID, eye, direction, search interval, scene scale and the training-split angular spread. It returns the selected points, their cloud indices and selection diagnostics. A frame may yield fewer than 400 points. A scorer call requires at least one supported projection.
 

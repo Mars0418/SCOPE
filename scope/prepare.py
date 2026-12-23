@@ -1,10 +1,11 @@
 """Build SCOPE inputs from calibrated RGB or RGB-D observations in centimeters."""
 import argparse
-import csv
-from functools import partial
 import json
+import yaml
+from .conditioning import undistort_pixel
 from pathlib import Path
-import sys
+from .encoders import Encoders, resize_rgb
+from .datasets.gfie import gfie_rows
 
 import cv2
 import numpy as np
@@ -15,67 +16,6 @@ from .conditioning import fuse_views, head_condition, local_frame
 from .geometry.candidates import ray_select
 from .geometry.projection import camera_project, sample_maps
 from .geometry.multiview import supported, voxel_points, rasterize_depth
-
-
-class Encoders:
-    def __init__(self, args):
-        from transformers import AutoModel
-        from torchvision.transforms import Compose
-        sys.path.insert(0, str(args.gat_source.resolve()))
-        from src.models.gat_model import GaT, Swin3D, HeadDict, MLPHead
-        from src.data.components.transforms import BboxReshape, ToImage, Crop, Concatenate, ToTensor, Normalize
-        self.device = args.device
-        head = partial(MLPHead, hidden_dim=256, num_layers=1, out_features=3)
-        if args.omnivore:
-            encoder = Swin3D.__new__(Swin3D)
-            torch.nn.Module.__init__(encoder)
-            encoder.encoder = torch.hub.load(str(args.omnivore), 'omnivore_swinT',
-                                             source='local', pretrained=False).trunk
-            encoder.output_features = encoder.encoder.num_features
-        else:
-            encoder = Swin3D(pretrained=False)
-        self.gat = GaT(encoder, HeadDict(['gaze'], [head]))
-        self.gat.load_state_dict(torch.load(args.gat, map_location='cpu', weights_only=True)['state_dict'])
-        self.gat.eval().to(self.device)
-        self.crop = Compose([BboxReshape(square=True, ratio=-.1), ToImage(), Crop(224),
-                             Concatenate(), ToTensor(), Normalize([.485, .456, .406], [.229, .224, .225])])
-        self.sig = AutoModel.from_pretrained(args.siglip, torch_dtype=torch.float32).vision_model.eval().to(self.device)
-        self.pi = None
-        if args.pi3x:
-            from pi3.models.pi3x import Pi3X
-            from safetensors.torch import load_file
-            self.pi = Pi3X(use_multimodal=True)
-            self.pi.load_state_dict(load_file(str(args.pi3x)))
-            self.pi.eval().cuda()
-
-    @torch.inference_mode()
-    def __call__(self, images, views, height):
-        crops = [self.crop({'images': [im.copy()], 'head_bbox': [v['head_bbox_xyxy']]})['images']
-                 for im, v in zip(images, views) if v.get('head_bbox_xyxy') is not None]
-        if not crops:
-            raise ValueError('At least one head box is required')
-        raw = self.gat(torch.stack(crops).to(self.device))['gaze'][:, 0].float().cpu().numpy()
-        semantic = []
-        for image in images:
-            rgb = cv2.resize(image, (512, height), interpolation=cv2.INTER_AREA)
-            x = torch.from_numpy(rgb).float().permute(2, 0, 1)[None].to(self.device) / 255
-            tokens = self.sig(pixel_values=(x - .5) / .5, interpolate_pos_encoding=True).last_hidden_state
-            semantic.append(tokens.reshape(height // 16, 32, 1152).permute(2, 0, 1).half().cpu().numpy())
-        return raw, np.stack(semantic)
-
-
-def gfie_rows(root, split):
-    fx, fy, cx, cy = map(float, np.load(root / 'CameraKinect.npy'))
-    with (root / f'{split}_annotation.txt').open() as stream:
-        for r in csv.DictReader(stream):
-            sid = f"{split}/scene{int(r['scene_id'])}/{int(r['frame_id']):04d}"
-            view = dict(rgb=f'rgb/{sid}.jpg', depth=f'depth/{sid}.npy',
-                        K=[[fx, 0, cx], [0, fy, cy], [0, 0, 1]], RT=np.eye(4)[:3].tolist(),
-                        head_bbox_xyxy=[int(r[k]) for k in ('h_x_min','h_y_min','h_x_max','h_y_max')])
-            yield dict(sample_id=sid, eye_cm=[100*float(r['eye_'+k]) for k in 'XYZ'],
-                       views=[view], r0=3.255826234817505, sigma_deg=28.78855633683283,
-                       labels=dict(target_xyz=[100*float(r['gaze_'+k]) for k in 'XYZ'],
-                                   common_localization=0 <= float(r['gaze_u']) <= 1920 and 0 <= float(r['gaze_v']) <= 1080))
 
 
 def geometry(views, images, K, poses, root, scale, pi):
@@ -98,7 +38,7 @@ def geometry(views, images, K, poses, root, scale, pi):
         raise ValueError('Supply aligned depths for all views or Pi3X for >= 3 calibrated RGB views')
     from .geometry.reconstruction import reconstruct
     hw = np.array(images[0].shape[:2])
-    native = np.stack([cv2.resize(im, (448, 336), interpolation=cv2.INTER_AREA) for im in images])
+    native = np.stack([resize_rgb(im, v, 448, 336) for im, v in zip(images, views)])
     kn = np.diag([448/hw[1], 336/hw[0], 1]) @ K
     g = reconstruct(pi, native, kn, poses)
     valid = g['valid'] & np.isfinite(g['points']).all(-1)
@@ -116,27 +56,61 @@ def prepare(row, root, encoders):
     n = len(views)
     if not 1 <= n <= 6:
         raise ValueError('Expected 1–6 calibrated views')
-    images = []
+    images, originals = [], []
     for v in views:
         im = cv2.imread(str(root / v['rgb']))
         if im is None:
             raise FileNotFoundError(v['rgb'])
-        images.append(cv2.cvtColor(im, cv2.COLOR_BGR2RGB))
-        v.update(height=im.shape[0], width=im.shape[1], distortion=[])
+        rgb = cv2.cvtColor(im, cv2.COLOR_BGR2RGB)
+        originals.append(rgb)
+        v.update(height=im.shape[0], width=im.shape[1])
+        if 'calibration' in v:
+            v['distortion'] = []
+            rgb = cv2.undistort(rgb, np.asarray(v['K'], float), np.array(v['calibration']['rgb_distortion']))
+        elif 'distortion' in v and v['distortion']:
+            rgb = cv2.undistort(rgb, np.asarray(v['K'], float), np.asarray(v['distortion'], float))
+        else:
+            v['distortion'] = []
+        images.append(rgb)
     if len({im.shape for im in images}) != 1:
         raise ValueError('Use the same RGB dimensions for synchronized cameras')
-    eye = np.asarray(row['eye_cm'], float)
+    if 'eye_cm' not in row:
+        from .datasets.eyes import relaxed_eye
+        detections, intrinsics = [], []
+        for image, view in zip(images, views):
+            k = np.asarray(view['K'], float)
+            intrinsics.append(np.diag([448/view['width'], 448/view['height'], 1]) @ k)
+            box = view['head_bbox_xyxy']
+            if box is None:
+                detections.append({'accepted': False})
+                continue
+            x, y, u, v = box
+            corners = undistort_pixel([[x,y], [x,v], [u,y], [u,v]], view, k)
+            crop = np.r_[corners.min(0), corners.max(0)]
+            view['undistorted_box'] = crop.tolist()
+            detections.append(encoders.eyes.infer(image, crop, {}))
+        cache = dict(K=intrinsics, RT=np.asarray([v['RT'] for v in views]),
+                     eye_details_json=json.dumps(dict(detections=detections)))
+        eye, _ = relaxed_eye(row, cache, {})
+    else:
+        eye = np.asarray(row['eye_cm'], float)
     K = np.array([v['K'] for v in views], float)
     rt = np.array([v['RT'] for v in views], float)
     poses = np.linalg.inv(np.concatenate([rt, np.tile([0, 0, 0, 1], (n, 1, 1))], 1))
-    scale = float(np.linalg.norm(poses[:, :3, 3] - eye, axis=1).mean())
-    raw, sem = encoders(images, views, 288 if n == 1 else 384)
+    centers = -np.einsum("nji,nj->ni", rt[:, :, :3], rt[:, :, 3])
+    scale = float(np.linalg.norm(centers - eye, axis=1).mean())
+    raw, sem = encoders(images, views, 288 if n == 1 else 384, originals)
     head = np.array([v.get('head_bbox_xyxy') is not None for v in views])
     direction, detail, _ = fuse_views(views, raw, head, rt, eye, np.linalg.norm(raw, axis=1), row['r0'])
-    cloud, depths = geometry(views, images, K, poses, root, scale, encoders.pi)
+    if 'calibration' in views[0]:
+        from .datasets.egobody import geometry as kinect_geometry
+        cloud, depths, full = kinect_geometry(views, root)
+    else:
+        cloud, depths = geometry(views, originals, K, poses, root, scale, encoders.pi)
+        full = cloud
     if not len(cloud):
         raise ValueError('Empty observed surface')
-    interval = np.array([.03*scale, np.percentile(np.linalg.norm(cloud-eye, axis=1), 95)], 'f')
+    interval = np.array([.03*scale, np.percentile(np.linalg.norm(full-eye, axis=1), 95)], 'f')
     pts, _, _ = ray_select(cloud, eye, direction, interval, scale, row['sample_id'], row['sigma_deg'])
     if not len(pts):
         raise ValueError('No surface candidates')
@@ -169,11 +143,11 @@ def prepare(row, root, encoders):
                 semantic=np.pad(sem, ((0,6-n),(0,0),(0,0),(0,0))), query_xyz_m=pts, query_mask=support)
 
 
-def main():
+def main(dataset=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--root', required=True, type=Path)
     p.add_argument('--output', required=True, type=Path)
-    mode = p.add_mutually_exclusive_group(required=True)
+    mode = p.add_mutually_exclusive_group(required=dataset is None)
     mode.add_argument('--gfie', choices=['train', 'valid', 'test'])
     mode.add_argument('--manifest', type=Path)
     p.add_argument('--gat-source', type=Path, required=True)
@@ -183,8 +157,32 @@ def main():
     p.add_argument('--pi3x', type=Path)
     p.add_argument('--device', default='cpu')
     p.add_argument('--limit', type=int)
+    p.add_argument('--config', type=Path)
+    p.add_argument('--split', choices=['train', 'val', 'test'])
+    p.add_argument('--fold')
+    p.add_argument('--builder', type=Path)
+    p.add_argument('--retinaface', type=Path)
     a = p.parse_args()
-    rows = gfie_rows(a.root, a.gfie) if a.gfie else map(json.loads, a.manifest.open())
+    if dataset == 'gfie':
+        if not a.gfie and not a.split:
+            p.error('Select --split train, val or test')
+        a.gfie = a.gfie or ('valid' if a.split == 'val' else a.split)
+    if dataset in ('mvgt', 'egobody'):
+        if not a.config or not a.split:
+            p.error('Specify --config and --split')
+        cfg = yaml.safe_load(a.config.read_text())
+        if dataset == 'mvgt':
+            from .datasets.mvgt import records
+            if not a.retinaface or not a.pi3x or a.fold not in cfg['folds']:
+                p.error('MVGT requires --retinaface, --pi3x and --fold')
+            rows = records(a.root, a.fold, a.split, cfg['folds'][a.fold])
+        else:
+            from .datasets.egobody import records
+            if not a.builder:
+                p.error('Supply EgoBody-10 builder output with --builder')
+            rows = records(a.builder, a.split, cfg['folds']['wearer10'])
+    else:
+        rows = gfie_rows(a.root, a.gfie) if a.gfie else map(json.loads, a.manifest.open())
     encoders = Encoders(a)
     a.output.mkdir(parents=True, exist_ok=False)
     for i, row in enumerate(rows):

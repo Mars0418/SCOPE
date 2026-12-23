@@ -41,7 +41,7 @@ def load_model(checkpoint, device='cpu'):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--dataset', choices=['mvgt', 'egobody', 'gfie', 'all'], required=True)
+    p.add_argument('--dataset', choices=['mvgt', 'egobody', 'gfie', 'egobody-to-mvgt', 'all'], required=True)
     p.add_argument('--fold', type=str.lower)
     p.add_argument('--seed', type=int, choices=[42, 43])
     p.add_argument('--output', default='checkpoints')
