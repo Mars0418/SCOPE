@@ -1,4 +1,5 @@
 """Run SCOPE on one prepared frame, using the paper's global mean decoder."""
+
 import argparse
 import json
 
@@ -19,9 +20,15 @@ def main():
         batch = {k: torch.as_tensor(arrays[k], device=args.device)[None] for k in arrays.files}
     with torch.inference_mode():
         output = model(batch)
-    fields = {"point_xyz": "gaze_xyz_m", "direction": "gaze_direction",
-              "auxiliary_direction": "auxiliary_direction", "view_uv": "reprojected_uv"}
-    print(json.dumps({name: output[key][0].tolist() for name, key in fields.items()}, allow_nan=False))
+    fields = {
+        "point_xyz": "gaze_xyz_m",
+        "direction": "gaze_direction",
+        "auxiliary_direction": "auxiliary_direction",
+        "view_uv": "reprojected_uv",
+    }
+    print(
+        json.dumps({name: output[key][0].tolist() for name, key in fields.items()}, allow_nan=False)
+    )
 
 
 if __name__ == "__main__":

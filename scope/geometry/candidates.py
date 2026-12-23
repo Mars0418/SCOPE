@@ -1,18 +1,29 @@
+"""Sample surface candidates near gaze rays with a fixed budget."""
+
 import hashlib
 
 import numpy as np
 from scipy.spatial import cKDTree
 
 BUDGET = 400
-RAY=dict(uniform_fraction=.1,max_deg=90.,head_radius_cm=15.,ray_tolerance_deg=1.,rays_per_round=2000,max_rounds=20)
+RAY = dict(
+    uniform_fraction=0.1,
+    max_deg=90.0,
+    head_radius_cm=15.0,
+    ray_tolerance_deg=1.0,
+    rays_per_round=2000,
+    max_rounds=20,
+)
+
 
 def count_occluders(pairs, distances, margin):
     counts = np.zeros(len(distances), dtype=np.int64)
     for start in range(0, len(pairs), 65536):
-        left, right = pairs[start:start + 65536].T
+        left, right = pairs[start : start + 65536].T
         np.add.at(counts, left[distances[left] > distances[right] + margin], 1)
         np.add.at(counts, right[distances[right] > distances[left] + margin], 1)
     return counts
+
 
 def visible_ids(cloud, eye, scale, ids, cone_deg=1.0, margin=0.02, rank=3, _precomputed=None):
     """Exact rank criterion via unordered angular-neighbor pairs, no Python per-point sort.
@@ -23,7 +34,7 @@ def visible_ids(cloud, eye, scale, ids, cone_deg=1.0, margin=0.02, rank=3, _prec
     if len(ids) == 0:
         return (ids, dict(pool=0, visible=0))
     if margin * scale < 0 or rank < 1:
-        raise ValueError('nonnegative margin and positive rank required')
+        raise ValueError("nonnegative margin and positive rank required")
     if _precomputed is None:
         v = cloud[ids].astype(float) - eye
         t = np.linalg.norm(v, axis=-1)
@@ -31,7 +42,7 @@ def visible_ids(cloud, eye, scale, ids, cone_deg=1.0, margin=0.02, rank=3, _prec
     else:
         t, u = _precomputed
     chord = 2 * np.sin(np.deg2rad(cone_deg) / 2)
-    pairs = cKDTree(u).query_pairs(chord, eps=0, output_type='ndarray')
+    pairs = cKDTree(u).query_pairs(chord, eps=0, output_type="ndarray")
     count = count_occluders(pairs, t, margin * scale)
     keep = count < rank
     return (ids[keep], dict(pool=int(len(ids)), visible=int(keep.sum())))
@@ -45,45 +56,68 @@ def _basis(d):
     return (d, r, np.cross(r, d))
 
 
-def ray_select(cloud, eye, direction, interval, scale, sid, sigma_deg, budget=BUDGET, cfg=RAY, law='halfnormal'):
+def ray_select(
+    cloud, eye, direction, interval, scale, sid, sigma_deg, budget=BUDGET, cfg=RAY, law="halfnormal"
+):
     cloud = np.asarray(cloud, np.float32)
     eye = np.asarray(eye, float)
     vectors = cloud.astype(float) - eye
     radius = np.linalg.norm(vectors, axis=-1)
-    ids = np.flatnonzero(np.isfinite(cloud).all(-1) & (radius >= interval[0]) & (radius <= interval[1]) & (radius > 0))
+    ids = np.flatnonzero(
+        np.isfinite(cloud).all(-1)
+        & (radius >= interval[0])
+        & (radius <= interval[1])
+        & (radius > 0)
+    )
     n0 = len(ids)
-    ids = ids[radius[ids] > cfg['head_radius_cm']]
+    ids = ids[radius[ids] > cfg["head_radius_cm"]]
     n_head = n0 - len(ids)
     unit = vectors[ids] / radius[ids, None]
     vis, info = visible_ids(cloud, eye, scale, ids, _precomputed=(radius[ids], unit))
-    meta = dict(pool=n0, head_removed=int(n_head), visible=int(len(vis)), sigma_deg=float(sigma_deg), law=law, rays=0, hits=0)
+    meta = dict(
+        pool=n0,
+        head_removed=int(n_head),
+        visible=int(len(vis)),
+        sigma_deg=float(sigma_deg),
+        law=law,
+        rays=0,
+        hits=0,
+    )
     if len(vis) == 0:
         return (np.zeros((0, 3), np.float32), vis, meta)
     u = unit[np.searchsorted(ids, vis)]
     tree = cKDTree(u)
     d, r, up = _basis(np.asarray(direction, float))
-    rng = np.random.default_rng(int.from_bytes(hashlib.sha256(f'ray42:{sid}'.encode()).digest()[:8], 'little'))
-    tol = 2 * np.sin(np.deg2rad(cfg['ray_tolerance_deg']) / 2)
-    mx = np.deg2rad(cfg['max_deg'])
+    rng = np.random.default_rng(
+        int.from_bytes(hashlib.sha256(f"ray42:{sid}".encode()).digest()[:8], "little")
+    )
+    tol = 2 * np.sin(np.deg2rad(cfg["ray_tolerance_deg"]) / 2)
+    mx = np.deg2rad(cfg["max_deg"])
     s = np.deg2rad(sigma_deg)
     chosen = []
     seen = set()
-    for _ in range(cfg['max_rounds']):
-        m = cfg['rays_per_round']
-        uni = rng.random(m) < cfg['uniform_fraction']
-        draw = (lambda k: np.abs(rng.normal(0, s, k))) if law == 'halfnormal' else lambda k: s * np.sqrt(-2 * np.log1p(-rng.random(k)))
+    for _ in range(cfg["max_rounds"]):
+        m = cfg["rays_per_round"]
+        uni = rng.random(m) < cfg["uniform_fraction"]
+        draw = (
+            (lambda k: np.abs(rng.normal(0, s, k)))
+            if law == "halfnormal"
+            else lambda k: s * np.sqrt(-2 * np.log1p(-rng.random(k)))
+        )
         th = draw(m)
         while (th > mx).any():
             k = th > mx
             th[k] = draw(k.sum())
         th[uni] = np.arccos(rng.uniform(np.cos(mx), 1, uni.sum()))
         ph = rng.uniform(0, 2 * np.pi, m)
-        rays = np.cos(th)[:, None] * d + np.sin(th)[:, None] * (np.cos(ph)[:, None] * r + np.sin(ph)[:, None] * up)
+        rays = np.cos(th)[:, None] * d + np.sin(th)[:, None] * (
+            np.cos(ph)[:, None] * r + np.sin(ph)[:, None] * up
+        )
         dist, j = tree.query(rays, k=1, workers=1)
-        meta['rays'] += m
+        meta["rays"] += m
         for dd, jj in zip(dist, j):
             if dd <= tol:
-                meta['hits'] += 1
+                meta["hits"] += 1
                 if jj not in seen:
                     seen.add(jj)
                     chosen.append(jj)
@@ -95,5 +129,9 @@ def ray_select(cloud, eye, direction, interval, scale, sid, sigma_deg, budget=BU
     pts = cloud[sel].copy()
     th = np.degrees(np.arccos(np.clip((pts - eye) @ d / np.linalg.norm(pts - eye, axis=1), -1, 1)))
     bins = [0, 5, 10, 15, 30, 60, 90, 180.00001]
-    meta.update(selected=int(len(sel)), selected_histogram=np.histogram(th, bins)[0].tolist(), angle_bins_degrees=bins)
+    meta.update(
+        selected=int(len(sel)),
+        selected_histogram=np.histogram(th, bins)[0].tolist(),
+        angle_bins_degrees=bins,
+    )
     return (pts, sel, meta)

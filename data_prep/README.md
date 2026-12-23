@@ -68,12 +68,12 @@ from pathlib import Path
 import gzip, json
 from data_prep.egobody10.build import key
 
-with gzip.open('data_prep/egobody10/selection.json.gz', 'rt') as stream:
+with gzip.open("data_prep/egobody10/selection.json.gz", "rt") as stream:
     index = json.load(stream)
-for directory in sorted(Path('datasets/EgoBody/kinect_color').iterdir()):
+for directory in sorted(Path("datasets/EgoBody/kinect_color").iterdir()):
     group = index.get(key(directory.name))
     if group:
-        print(group['split'], directory.name, len(group['frames']))
+        print(group["split"], directory.name, len(group["frames"]))
 ~~~
 
 ### 3. Read the output
@@ -84,11 +84,11 @@ Each of the train, val and test folders contains a JSONL file per recording and 
 from pathlib import Path
 import json
 
-path = next(Path('benchmark/test').glob('*.jsonl'))
+path = next(Path("benchmark/test").glob("*.jsonl"))
 with path.open() as stream:
     frame = json.loads(next(stream))
-print(frame['sample_id'], frame['eye_master_m'], frame['target_xyz_m'])
-print(frame['exo_rgb_members'])
+print(frame["sample_id"], frame["eye_master_m"], frame["target_xyz_m"])
+print(frame["exo_rgb_members"])
 ~~~
 
 ### Target construction

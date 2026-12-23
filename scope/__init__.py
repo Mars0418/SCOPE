@@ -1,3 +1,6 @@
-from .model import SCOPE
+"""Surface-based 3D gaze target estimation."""
 
-__all__ = ["SCOPE"]
+from .model import SCOPE
+from .weights import load_pretrained
+
+__all__ = ["SCOPE", "load_pretrained"]
