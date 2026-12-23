@@ -9,7 +9,7 @@ git clone https://github.com/facebookresearch/omnivore.git ../omnivore
 git -C ../gaze3d lfs pull --include='checkpoints/gat_stwsge_gaze360_gf.ckpt'
 ~~~
 
-The GaT checkout needs Git LFS. Supply the actual checkpoint file. SigLIP2 loads from its upstream model ID, or use `--siglip` with a local Transformers snapshot. See [upstream notices](../THIRD_PARTY.md).
+The GaT checkout needs Git LFS. Supply the actual checkpoint file. SigLIP2 loads from its upstream model ID, or use `--siglip` with a local Transformers snapshot. See [upstream notices](third-party.md).
 
 ## GFIE
 
@@ -46,12 +46,12 @@ Use [dataset readers](../data_prep/README.md) for native inputs and [paper evalu
 
 We used seed 42 checkpoints on RTX 4090 GPUs. For each fold, we sampled sorted test IDs with valid historical 3D results using Python's random.Random(42).sample: five frames per MVGT scene and 20 each for EgoBody-10 and GFIE. Both pipelines independently read raw images and measured depth where available and recomputed encoders, geometry and candidates. EgoBody-10 used existing synchronized benchmark labels and calibration. This check starts after benchmark construction.
 
-| Test subset | Frames | v2.1 vs. reference (cm) | v2.2 vs. reference (cm) | v2.2 vs. archived predictions (cm) |
-|---|---:|---:|---:|---:|
-| MVGT | 20 | 3.077208 | 0 | 4.1026 |
-| EgoBody-10 | 20 | 0.000063 | 0 | 2.4918 |
-| GFIE | 20 | 0.000017 | 0 | 1.1634 |
+| Test subset | Frames | Released vs. reference (cm) | Released vs. archived predictions (cm) |
+|---|---:|---:|---:|
+| MVGT | 20 | 0 | 4.1026 |
+| EgoBody-10 | 20 | 0 | 2.4918 |
+| GFIE | 20 | 0 | 1.1634 |
 
-Values are mean Euclidean distances **between predictions**, not distances to ground truth. The reference raw pipeline and v2.2 matched exactly on SigLIP2 features at stored precision, rasterized depth, ordered candidates, valid masks, probabilities and decoded points. The archived paper runs used previously prepared inputs. This sample does not establish full-test or cross-hardware equivalence.
+Values are mean Euclidean distances **between predictions**, not distances to ground truth. The reference raw pipeline and the released implementation matched exactly on SigLIP2 features at stored precision, rasterized depth, ordered candidates, valid masks, probabilities and decoded points. The archived paper runs used previously prepared inputs. This sample does not establish full-test or cross-hardware equivalence.
 
 Use a fresh process for Pi3X preparation. The encoder setup enables deterministic PyTorch algorithms, disables cuDNN benchmarking and sets a default cuBLAS workspace configuration before CUDA matrix operations. These settings affect the process.

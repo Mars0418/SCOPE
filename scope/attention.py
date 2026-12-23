@@ -1,8 +1,11 @@
+"""Person, view and candidate attention with an angular prior."""
+
 import math
 
 import torch
 from torch import nn
 from torch.nn import functional as F
+
 
 def masked_softmax(logits, mask, dim):
     weights = torch.softmax(logits.masked_fill(~mask, -10000.0), dim=dim) * mask
@@ -10,7 +13,7 @@ def masked_softmax(logits, mask, dim):
 
 
 def soft_cone(directions, current):
-    """Our circular Gaussian angular prior; NOT a Gaze-LLE paper formula."""
+    """Weight candidates by angular distance from the current gaze direction."""
     current = current[:, None, :].expand_as(directions)
     cosine = (directions * current).sum(-1).clamp(-1, 1)
     sine = torch.linalg.vector_norm(torch.cross(directions, current, dim=-1), dim=-1)
@@ -28,33 +31,41 @@ def absolute_fusion(query, visual, visibility, weights, norm, enabled=True):
 
 
 class PersonViewScorer(nn.Module):
-
     def __init__(self, semantic_dim=1152, dimension=128, heads=4, gate_gamma=10.0):
         super().__init__()
         if dimension % heads:
-            raise ValueError('dimension/heads mismatch')
+            raise ValueError("dimension/heads mismatch")
         self.dimension, self.heads, self.gate_gamma = (dimension, heads, gate_gamma)
         self.semantic_projection = nn.Conv2d(semantic_dim, dimension, 1)
-        self.head_meta = nn.Sequential(nn.Linear(10, dimension), nn.GELU(), nn.Linear(dimension, dimension))
+        self.head_meta = nn.Sequential(
+            nn.Linear(10, dimension), nn.GELU(), nn.Linear(dimension, dimension)
+        )
         self.head_norm = nn.LayerNorm(dimension)
         self.missing_head = nn.Parameter(torch.zeros(dimension))
         self.head_score = nn.Linear(dimension, 1)
         self.head_context = nn.Linear(dimension, dimension)
-        self.view_geometry = nn.Sequential(nn.Linear(8, dimension), nn.GELU(), nn.Linear(dimension, dimension))
+        self.view_geometry = nn.Sequential(
+            nn.Linear(8, dimension), nn.GELU(), nn.Linear(dimension, dimension)
+        )
         self.view_norm = nn.LayerNorm(dimension)
-        self.candidate_geometry = nn.Sequential(nn.Linear(9, dimension), nn.GELU(), nn.Linear(dimension, dimension))
+        self.candidate_geometry = nn.Sequential(
+            nn.Linear(9, dimension), nn.GELU(), nn.Linear(dimension, dimension)
+        )
         self.query_norm = nn.LayerNorm(dimension)
         self.q = nn.Linear(dimension, dimension)
         self.k = nn.Linear(dimension, dimension)
         self.v = nn.Linear(dimension, dimension)
         self.attention_output = nn.Linear(dimension, dimension)
         self.fused_norm = nn.LayerNorm(dimension)
-        self.point_head = nn.Sequential(nn.Linear(dimension, dimension), nn.GELU(), nn.Linear(dimension, 1))
-        self.inout_head = nn.Sequential(nn.Linear(2 * dimension + 1, 128), nn.GELU(), nn.Linear(128, 1))
+        self.point_head = nn.Sequential(
+            nn.Linear(dimension, dimension), nn.GELU(), nn.Linear(dimension, 1)
+        )
+        self.inout_head = nn.Sequential(
+            nn.Linear(2 * dimension + 1, 128), nn.GELU(), nn.Linear(128, 1)
+        )
 
 
 class InteractionBlock(nn.Module):
-
     def __init__(self, dimension=128, heads=4, cone=False):
         super().__init__()
         self.heads = heads
@@ -65,10 +76,14 @@ class InteractionBlock(nn.Module):
         self.v = nn.Linear(dimension, dimension)
         self.output = nn.Linear(dimension, dimension)
         self.query_norm = nn.LayerNorm(dimension)
-        self.feedforward = nn.Sequential(nn.Linear(dimension, 2 * dimension), nn.GELU(), nn.Linear(2 * dimension, dimension))
+        self.feedforward = nn.Sequential(
+            nn.Linear(dimension, 2 * dimension), nn.GELU(), nn.Linear(2 * dimension, dimension)
+        )
         self.ff_norm = nn.LayerNorm(dimension)
         self.reverse_gate = nn.Linear(2 * dimension + 9, dimension)
-        self.reverse_value = nn.Sequential(nn.Linear(2 * dimension + 9, dimension), nn.GELU(), nn.Linear(dimension, dimension))
+        self.reverse_value = nn.Sequential(
+            nn.Linear(2 * dimension + 9, dimension), nn.GELU(), nn.Linear(dimension, dimension)
+        )
         self.reverse_scale = nn.Parameter(torch.tensor(0.1))
         self.angular_strength = nn.Parameter(torch.tensor(0.0))
 
@@ -80,7 +95,11 @@ class InteractionBlock(nn.Module):
         value = self.v(points).reshape(B, N, self.heads, dh).transpose(1, 2)
         score = (query[:, :, None, :] * key).sum(-1) / math.sqrt(dh)
         if self.cone:
-            score = score + F.softplus(self.angular_strength) * soft_cone(directions, current)[:, None, :].log()
+            score = (
+                score
+                + F.softplus(self.angular_strength)
+                * soft_cone(directions, current)[:, None, :].log()
+            )
         else:
             angle_cost = 1 - (directions * current[:, None, :]).sum(-1).clamp(-1, 1)
             score = score - F.softplus(self.angular_strength) * angle_cost[:, None, :]
@@ -95,14 +114,25 @@ class InteractionBlock(nn.Module):
 
 
 class InteractionScorer(PersonViewScorer):
-
-    def __init__(self, rounds=2, occlusion=True, semantic_dim=1152, dimension=128, heads=4, gate_gamma=10.0, absolute=True, cone=False):
+    def __init__(
+        self,
+        rounds=2,
+        occlusion=True,
+        semantic_dim=1152,
+        dimension=128,
+        heads=4,
+        gate_gamma=10.0,
+        absolute=True,
+        cone=False,
+    ):
         super().__init__(semantic_dim, dimension, heads, gate_gamma)
         self.rounds = rounds
         self.occlusion = occlusion
         self.absolute = absolute
         self.cone = cone
-        self.direction_embedding = nn.Sequential(nn.Linear(3, dimension), nn.GELU(), nn.Linear(dimension, dimension))
+        self.direction_embedding = nn.Sequential(
+            nn.Linear(3, dimension), nn.GELU(), nn.Linear(dimension, dimension)
+        )
         self.gaze_norm = nn.LayerNorm(dimension)
         self.blocks = nn.ModuleList([InteractionBlock(dimension, heads, cone) for _ in range(2)])
         self.direction_head = nn.Linear(dimension, 3)

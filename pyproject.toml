@@ -17,16 +17,19 @@ demo = ["matplotlib>=3.7"]
 encoders = ["torchvision", "transformers>=4.50,<5", "einops", "hydra-core", "timm", "iopath", "safetensors", "facexlib"]
 
 [project.scripts]
-scope-download = "scope.weights:main"
-scope-train = "scope.runner:train"
-scope-evaluate = "scope.runner:evaluate"
+scope-download = "scope_cli.download_models:main"
+scope-train = "scope_cli.train:main"
+scope-evaluate = "scope_cli.evaluate:main"
 scope-prepare = "scope.prepare:main"
 scope-demo = "scope.demo:main"
 scope-predict = "scope.predict:main"
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["scope", "scope.*"]
+[tool.setuptools]
+packages = ["scope", "scope.datasets", "scope.encoders", "scope.geometry", "scope.utils", "scope_cli"]
+package-dir = {scope_cli = "scripts"}
+
+[tool.ruff]
+line-length = 100
 
 [tool.setuptools.package-data]
 scope = ["weights.json"]

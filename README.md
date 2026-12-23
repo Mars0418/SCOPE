@@ -1,125 +1,78 @@
 <h1 align="center">SCOPE</h1>
-<p align="center"><strong>Beyond the Eye of the Beholder: Scene Context and Geometric Priors for 3D Gaze Target Estimation</strong></p>
+<p align="center"><strong>Beyond the Eye of the Beholder:<br>Scene Context and Geometric Priors for 3D Gaze Target Estimation</strong></p>
+<p align="center">Zhenghan Zhu · Yichi Zhang · Bo Wang · Siqi Wu · Shuhua Zhang · Sen Cui · Miao Liu<br><em>Tsinghua University</em></p>
+
+<p align="center">
+  <a href="#method">Method</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#model-zoo">Models</a> ·
+  <a href="data_prep/README.md">Datasets</a> ·
+  <a href="https://colab.research.google.com/github/Mars0418/SCOPE/blob/public-code/notebooks/SCOPE.ipynb">Colab</a> ·
+  <a href="#citation">Citation</a>
+</p>
+
+## Method
+
+SCOPE predicts **where a person is looking in 3D** from a single RGB-D image or multiple calibrated views. It samples up to 400 points on observed surfaces around an initial gaze direction. Each point is scored using its position relative to the person and its appearance in the views where it is visible. The final prediction is the probability-weighted mean of the candidate positions.
 
 
-SCOPE estimates where a person is looking in a 3D scene. Starting from an eye position and an initial gaze direction, it samples up to 400 candidate points on observed surfaces. A shared network combines their geometry with visual evidence from the available cameras, scores the candidates and returns a probability-weighted 3D position. This final point can lie between observed surfaces.
+## Installation
 
-[Quick start](#quick-start) · [Models](#trained-models) · [Data preparation](data_prep/README.md) · [Training and evaluation](#training-and-evaluation) · [Citation](#citation)
+From the repository root, use Python 3.10+ and a PyTorch build for your device:
+
+~~~bash
+python -m pip install -e '.[demo,preparation]'
+~~~
+
+For raw images, follow the [encoder setup](docs/preparation.md) and [dataset guide](data_prep/README.md). The [Conda environment](environment.yml) includes the encoder dependencies.
 
 ## Quick start
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Mars0418/SCOPE/blob/public-code/notebooks/SCOPE.ipynb) [View notebook](notebooks/SCOPE.ipynb)
+Try twelve synthetic scenes in the [notebook](notebooks/SCOPE.ipynb), or run **python demo.py** for a four-scene gallery. These examples use random weights and require no dataset.
 
-For a private checkout, sign in with repository access or download the notebook and open it in Colab. The first cell accepts the GitHub source ZIP. No benchmark data is required for the 12 synthetic scenes. They cover one, three and six views with four scenes per setting. The plots visualize eye position, candidate probabilities and the final point. Random weights illustrate the mechanics only.
-
-Use Python 3.10+ and a matching PyTorch installation. [Reference versions](environments/core-tested.txt)
+For trained inference, extract a [complete package](https://github.com/Mars0418/SCOPE/releases/latest) and [prepare GFIE frames](data_prep/README.md#gfie). From a source checkout, use the first command to fetch the checkpoint with [GitHub CLI](https://cli.github.com/). It verifies existing files offline.
 
 ~~~bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[demo]'
-python assets/examples/forward.py
-scope-demo --key mvgt-commons-42 --output gallery.png
-~~~
-
-## Trained models
-
-[Complete ZIP](https://github.com/Mars0418/SCOPE/releases/download/scope-v2.2/SCOPE-v2.2.zip) · [Complete tar.gz](https://github.com/Mars0418/SCOPE/releases/download/scope-v2.2/SCOPE-v2.2.tar.gz) · [SHA-256](https://github.com/Mars0418/SCOPE/releases/download/scope-v2.2/SHA256SUMS)
-
-The complete archives are distributed through the private research repository. Both contain source, the [EgoBody-10 builder and split index](data_prep/README.md#egobody-10), experiment configurations and all 20 trained scorer checkpoints in checkpoints/. GitHub's automatic source archives contain the source tree alone. Install the third-party encoders separately for raw RGB or RGB-D input.
-
-Each checkpoint contains only the trainable scorer selected by minimum validation loss. Choose the held-out scene for MVGT. The seed columns link to the [GitHub Release](https://github.com/Mars0418/SCOPE/releases/tag/scope-weights-v1). Access follows repository visibility.
-
-| Dataset | Test protocol | Seed 42 | Seed 43 |
-|---|---|---|---|
-| MVGT | Commons | [mvgt-commons-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-mvgt-commons-42.pt) | [mvgt-commons-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-mvgt-commons-43.pt) |
-| MVGT | Kitchen | [mvgt-kitchen-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-mvgt-kitchen-42.pt) | [mvgt-kitchen-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-mvgt-kitchen-43.pt) |
-| MVGT | Lab | [mvgt-lab-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-mvgt-lab-42.pt) | [mvgt-lab-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-mvgt-lab-43.pt) |
-| MVGT | Shop | [mvgt-shop-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-mvgt-shop-42.pt) | [mvgt-shop-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-mvgt-shop-43.pt) |
-| EgoBody-10 | wearer10 | [egobody-wearer10-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-wearer10-42.pt) | [egobody-wearer10-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-wearer10-43.pt) |
-| GFIE | official | [gfie-official-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-gfie-official-42.pt) | [gfie-official-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-gfie-official-43.pt) |
-| EgoBody-10 → MVGT fine-tuning | Commons | [egobody-to-mvgt-commons-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-commons-42.pt) | [egobody-to-mvgt-commons-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-commons-43.pt) |
-| EgoBody-10 → MVGT fine-tuning | Kitchen | [egobody-to-mvgt-kitchen-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-kitchen-42.pt) | [egobody-to-mvgt-kitchen-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-kitchen-43.pt) |
-| EgoBody-10 → MVGT fine-tuning | Lab | [egobody-to-mvgt-lab-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-lab-42.pt) | [egobody-to-mvgt-lab-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-lab-43.pt) |
-| EgoBody-10 → MVGT fine-tuning | Shop | [egobody-to-mvgt-shop-42](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-shop-42.pt) | [egobody-to-mvgt-shop-43](https://github.com/Mars0418/SCOPE/releases/download/scope-weights-v1/scope-egobody-to-mvgt-shop-43.pt) |
-
-### Download and run
-
-Install [GitHub CLI](https://cli.github.com/) and authenticate with an account that has repository access. The downloader verifies each SHA-256 against the [checkpoint index](scope/weights.json). For offline use, save the linked files under their original filenames in checkpoints/.
-
-~~~bash
-gh auth login
 scope-download --dataset gfie --seed 42
-scope-download --dataset mvgt --fold Commons
-scope-download --dataset egobody-to-mvgt --fold Commons --seed 42
-scope-download --dataset all
-~~~
-
-The shared inference command accepts [one prepared frame](docs/inputs.md). The returned point uses the input coordinate units. For angular error use the eye-to-point direction, which is separate from the auxiliary direction head.
-
-~~~bash
 scope-predict frames/gfie/test/0000000.npz --checkpoint checkpoints/scope-gfie-official-42.pt
-scope-demo --key gfie-official-42 --frames frames/gfie/test --limit 4
-python scripts/sample_frames.py frames/gfie/test --key gfie-official-42 --count 8 --output local.png
 ~~~
 
-The gallery uses the first frames in filename order. The sampler chooses evenly spaced frames from a local folder. It reads the selected inputs in place. With no frame folder, the gallery uses random weights and synthetic inputs.
+The predictor returns the 3D target, the direction from the eye to that point, a separate auxiliary direction and normalized image projections. The [input guide](docs/inputs.md) describes coordinate units and camera padding.
 
-### PyTorch Hub
+## Model zoo
 
-~~~python
-import torch
-model = torch.hub.load('.', 'scope', source='local', key='egobody-wearer10-42')
-~~~
+[Download ZIP](https://github.com/Mars0418/SCOPE/releases/latest/download/SCOPE.zip) · [Download tar.gz](https://github.com/Mars0418/SCOPE/releases/latest/download/SCOPE.tar.gz) · [Checksums](https://github.com/Mars0418/SCOPE/releases/latest/download/SHA256SUMS) · [Individual checkpoints](docs/models.md)
 
-## Data preparation
+| Training → test | 3D distance (m) ↓ | Angle (°) ↓ | Checkpoints | Config |
+|:---|---:|---:|:---|:---|
+| MVGT | 0.5153 | 8.9513 | [4 folds × 2 seeds](docs/models.md#mvgt) | [MVGT](configs/mvgt.yaml) |
+| EgoBody-10 | 0.7783 | 13.8928 | [2 seeds](docs/models.md#egobody-10) | [EgoBody-10](configs/egobody.yaml) |
+| GFIE | 0.2019 | 11.3850 | [2 seeds](docs/models.md#gfie) | [GFIE](configs/gfie.yaml) |
+| EgoBody-10 → MVGT | 0.5399 | 9.3208 | [4 folds × 2 seeds](docs/models.md#fine-tuning) | [Fine-tuning](configs/egobody-to-mvgt.yaml) |
 
-[Dataset preparation](data_prep/README.md) · [Tensor reference](docs/inputs.md) · [Metric definitions and replay](docs/evaluation.md)
-
-| Dataset | Inputs | Configuration |
-|---|---|---|
-| [MVGT](https://www3.cs.stonybrook.edu/~cvl/multiview_gte.html) | Six RGB views, RetinaFace triangulation and Pi3X | [Four folds](configs/mvgt.yaml) |
-| [EgoBody-10](data_prep/README.md#egobody-10) | Local split reconstruction, ray–mesh targets, Kinect depth and proxy head boxes | [Held-out wearers](configs/egobody.yaml) |
-| [GFIE](https://sites.google.com/view/gfie/dataset) | Kinect RGB-D, annotated eye and head box | [Official split](configs/gfie.yaml) |
-| EgoBody-10 → MVGT | Same-seed EgoBody-10 initialization and a fresh Adam optimizer | [Fine-tuning](configs/egobody-to-mvgt.yaml) |
+Results use the original predictions for seeds 42 and 43. MVGT averages the four held-out scenes equally. See [2D metrics and evaluation protocols](docs/evaluation.md#reference-replay) and [raw-input validation](docs/preparation.md#raw-input-parity-check).
 
 ## Training and evaluation
 
-Install the package in editable mode first. Use a new output directory for each training run. Add --device cuda to run on GPU. The trainer selects the lowest validation loss and stops after ten epochs without improvement in either loss or 3D distance.
+With [prepared splits](data_prep/README.md), train and evaluate a GFIE model:
 
 ~~~bash
-python scripts/train.py --config configs/gfie.yaml --train frames/gfie/train --val frames/gfie/val --seed 42 --output runs/gfie-42
-python scripts/train.py --config configs/egobody-to-mvgt.yaml --fold Commons --train frames/mvgt/Commons/train --val frames/mvgt/Commons/val --seed 42 --output runs/transfer-42-commons
-python scripts/evaluate.py --config configs/gfie.yaml --frames frames/gfie/test --checkpoint runs/gfie-42/best_loss.pt --seed 42 --paper
-python scripts/aggregate.py configs/mvgt.yaml docs/reference/mvgt.jsonl
+scope-train --config configs/gfie.yaml --train frames/gfie/train --val frames/gfie/val --seed 42 --output runs/gfie-42
+scope-evaluate --config configs/gfie.yaml --frames frames/gfie/test --checkpoint runs/gfie-42/best_loss.pt --seed 42 --paper
 ~~~
 
-Use the [evaluation guide](docs/evaluation.md) for baseline depth fallback, ray intersections, per-view AP, and fold and seed aggregation. Reference summaries come from archived predictions. Raw input preparation has been checked on individual frames. Full retraining and full raw-data replay remain unverified.
-
-
-
-## Code guide
-
-| Module | Purpose |
-|---|---|
-| [Preparation](scope/prepare.py) and [conditioning](scope/conditioning.py) | GaT, SigLIP2, initial direction fusion and head features |
-| [Geometry](scope/geometry) | Reconstruction, visibility, surface sampling and projection |
-| [Model](scope/model.py) and [attention](scope/attention.py) | View fusion, candidate context, person–candidate interaction and decoding |
-| [Supervision](scope/supervision.py) and [training](scope/runner.py) | Target distributions, optimization and evaluation |
-
-Run the CPU checks with `python -m unittest discover -s tests`.
+[All training recipes](docs/training.md) · [EgoBody-10 construction](data_prep/README.md#egobody-10) · [Baseline evaluators](docs/evaluation.md#baseline-evaluators)
 
 ## Citation
 
-For the software, cite the exact revision used in your work.
-
 ~~~bibtex
-@software{scope_gaze,
-  title = {{SCOPE}: Beyond the Eye of the Beholder: Scene Context and Geometric Priors for 3D Gaze Target Estimation},
-  url = {https://github.com/Mars0418/SCOPE}
+@misc{zhu_scope,
+  title  = {Beyond the Eye of the Beholder: Scene Context and Geometric Priors for {3D} Gaze Target Estimation},
+  author = {Zhu, Zhenghan and Zhang, Yichi and Wang, Bo and Wu, Siqi and Zhang, Shuhua and Cui, Sen and Liu, Miao},
+  url    = {https://github.com/Mars0418/SCOPE}
 }
 ~~~
 
-## Acknowledgments and terms
+## Acknowledgments and license
 
-SCOPE uses [GaT](https://github.com/idiap/gaze3d), [Omnivore](https://github.com/facebookresearch/omnivore), [SigLIP 2](https://huggingface.co/google/siglip2-so400m-patch16-512) and [Pi3X](https://github.com/yyfz/Pi3). See [third-party terms](THIRD_PARTY.md) and the [Apache License 2.0](LICENSE) for original SCOPE software. SCOPE checkpoints and demo media are separately reserved. Contact the authors for permission to redistribute them.
+We thank the authors of [GaT](https://github.com/idiap/gaze3d), [Omnivore](https://github.com/facebookresearch/omnivore), [SigLIP 2](https://huggingface.co/google/siglip2-so400m-patch16-512) and [Pi3X](https://github.com/yyfz/Pi3). Original SCOPE code is licensed under [Apache 2.0](LICENSE). Checkpoints and media are excluded from this license. See [third-party terms](docs/third-party.md).
