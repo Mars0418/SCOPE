@@ -10,3 +10,7 @@ checkpoints/
 frames/
 runs/
 gallery.png
+/data_prep/egobody10/mesh.so
+/benchmark/
+/manifests.json
+/datasets/
