@@ -17,7 +17,7 @@ from scope import load_pretrained
 model = load_pretrained("gfie-official-42", device="cpu")
 ~~~
 
-Each download is checked against the [SHA-256 index](../scope/weights.json). The loader checks local files before accessing GitHub. Use [prepared tensors](inputs.md) in the same coordinate system as the selected dataset.
+The loader checks local files before accessing GitHub and verifies the downloaded weights automatically. Use [prepared tensors](inputs.md) in the same coordinate system as the selected dataset.
 
 ## MVGT
 
