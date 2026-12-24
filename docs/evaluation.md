@@ -23,14 +23,51 @@ Supply one fold per file. All paths are relative to that file. Coordinates are i
 
 ## Reference replay
 
-The values below use the original saved per-frame errors and per-view predictions. GFIE and CAD-120 use the stored per-frame AUC and peak L2. The [fold summaries](reference) support an aggregation check without downloading data. A fresh raw-input run can differ because encoder numerics, camera processing and nearest-candidate assignments affect predictions.
+The values below use the original saved per-frame errors and per-view predictions. GFIE and CAD-120 use the stored per-frame AUC and peak L2. The [fold summaries](reference) support an aggregation check for all rows except EgoBody-10 → MVGT zero-shot, which is quoted from the paper supplement. A fresh raw-input run can differ because encoder numerics, camera processing and nearest-candidate assignments affect predictions.
 
 | Protocol | 3D m | Angle ° | 2D Dist | AP | AUC | L2 |
 |---|---:|---:|---:|---:|---:|---:|
 | MVGT | 0.5153 | 8.9513 | 0.0740 | 0.9478 | | |
 | EgoBody-10 | 0.7783 | 13.8928 | 0.1218 | 0.9763 | | |
 | GFIE | 0.2019 | 11.3850 | | | 0.9903 | 0.0438 |
+| EgoBody-10 → MVGT zero-shot | 0.6882 | 12.2865 | 0.1008 | 0.9195 | | |
 | EgoBody-10 → MVGT fine-tuning | 0.5399 | 9.3208 | 0.0772 | 0.9340 | | |
 | GFIE → CAD-120 zero-shot | 0.2238 | 13.3528 | | | 0.9593 | 0.0922 |
 
 MVGT covers 1,770 3D events and 12,900 AP views per seed. The in-domain 2D distance uses 5,773 views for seed 42 and 5,772 for seed 43. EgoBody-10 covers 31,582 frames, 115,913 distance views and 121,016 AP views per seed. The single-view sets have 6,281 and 1,737 frames.
+
+## Zero-shot transfer
+
+**EgoBody-10 → MVGT.** Use each EgoBody-10 checkpoint on all four MVGT test scenes. Keep the MVGT images, calibration, Pi3X geometry and test membership, but prepare a separate set of inputs with the [EgoBody-10 training statistics](../configs/egobody.yaml). The MVGT fold defaults are for in-domain training and fine-tuning. Changing only the checkpoint would leave the wrong direction-fusion reference and ray spread in the prepared frames.
+
+Generate a separate preparation config from the repository root:
+
+~~~bash
+python - <<'PYTHON'
+from pathlib import Path
+import yaml
+
+mvgt = yaml.safe_load(Path('configs/mvgt.yaml').read_text())
+source = yaml.safe_load(Path('configs/egobody.yaml').read_text())['folds']['wearer10']
+for fold in mvgt['folds'].values():
+    for key in ('r0', 'sigma_deg'):
+        fold[key] = source[key]
+with Path('mvgt-zero-shot.yaml').open('x') as f:
+    yaml.safe_dump(mvgt, f, sort_keys=False)
+PYTHON
+~~~
+
+In the [MVGT preparation command](../data_prep/README.md#mvgt), use **--config mvgt-zero-shot.yaml** and a fresh directory such as **frames/zero-shot/Commons/test**. For each scene and seed, score the corresponding frames with the source checkpoint. For example:
+
+~~~bash
+scope-download --dataset egobody --seed 42
+scope-evaluate --config mvgt-zero-shot.yaml --fold Commons --seed 42 --frames frames/zero-shot/Commons/test --checkpoint checkpoints/scope-egobody-wearer10-42.pt --paper
+~~~
+
+Aggregate the eight results as in [training and evaluation](training.md#aggregate-results).
+
+**GFIE → CAD-120.** The [reference results](reference/cad.jsonl) cover the 1,737 test frames distributed by the GFIE authors. The source checkpoints are unchanged. CAD-120 uses different annotation fields, file paths and image dimensions (640 × 480). The native GFIE reader cannot load this package. For a summary replay without raw data, run:
+
+~~~bash
+python scripts/aggregate.py configs/gfie.yaml docs/reference/cad.jsonl
+~~~
