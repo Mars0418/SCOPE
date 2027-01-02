@@ -180,6 +180,7 @@ python data_prep/prepare_gfie.py --help
 
 # 2. MVGT (6-view RGB + calibration-aligned Pi3X reconstruction)
 python data_prep/prepare_mvgt.py --help
+scope-verify-alignment --help
 
 # 3. EgoBody-10 (construct wearer-holdout 10-room manifests and prepare multi-Kinect frames)
 python data_prep/egobody10/build.py --help

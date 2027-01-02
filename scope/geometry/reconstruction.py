@@ -21,5 +21,5 @@ def reconstruct(model, images, K, poses):
         valid &= ~depth_normal_edge(output["local_points"], rtol=0.03, mask=valid)
     native = output["points"].detach().float().cpu().numpy()[0]
     cameras = output["camera_poses"].detach().float().cpu().numpy()[0]
-    points, _ = align_native(native, cameras, poses)
-    return dict(points=points, valid=valid.detach().cpu().numpy()[0])
+    points, alignment = align_native(native, cameras, poses)
+    return dict(points=points, valid=valid.detach().cpu().numpy()[0], alignment=alignment)

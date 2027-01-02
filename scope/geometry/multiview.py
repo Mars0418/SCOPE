@@ -82,20 +82,24 @@ def unproject_depth(depth, K, RT):
     return (camera - np.asarray(RT)[:, 3]) @ np.asarray(RT)[:, :3]
 
 
+class AlignmentError(ValueError):
+    """A camera alignment cannot be used to build a geometry cache."""
+
+
 def align_camera_centers(predicted_poses, known_poses):
     """Similarity alignment using calibration only; never eye/gaze GT."""
     src = np.asarray(predicted_poses, np.float64)[:, :3, 3]
     dst = np.asarray(known_poses, np.float64)[:, :3, 3]
     a, b = (src - src.mean(0), dst - dst.mean(0))
     if np.linalg.matrix_rank(a) < 2 or np.linalg.matrix_rank(b) < 2:
-        raise ValueError("degenerate_camera_center_alignment")
+        raise AlignmentError("degenerate_camera_center_alignment")
     U, s, Vt = np.linalg.svd(b.T @ a / len(a))
     correction = np.ones(3)
     correction[-1] = np.linalg.det(U @ Vt)
     rotation = U @ np.diag(correction) @ Vt
     scale = float((s * correction).sum() / (a * a).sum(axis=1).mean())
     if not np.isfinite(scale) or scale <= 0:
-        raise ValueError("invalid_calibration_similarity_scale")
+        raise AlignmentError("invalid_calibration_similarity_scale")
     translation = dst.mean(0) - scale * rotation @ src.mean(0)
     errors = np.linalg.norm(scale * (src @ rotation.T) + translation - dst, axis=1)
     baseline = np.sqrt((b * b).sum(axis=1).mean())

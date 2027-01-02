@@ -21,6 +21,7 @@ scope-download = "scope_cli.download_models:main"
 scope-train = "scope_cli.train:main"
 scope-evaluate = "scope_cli.evaluate:main"
 scope-prepare = "scope.prepare:main"
+scope-verify-alignment = "scope.geometry.validation:main"
 scope-demo = "scope.demo:main"
 scope-predict = "scope.predict:main"
 

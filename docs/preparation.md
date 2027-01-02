@@ -24,7 +24,26 @@ Both paths enumerate angular neighbors with SciPy. The C++ kernel stops incremen
 
 ## Offline MVGT alignment validation
 
-During offline cache construction, both centered camera sets must have rank at least two and the fitted scale must be finite and positive. We also reject alignments if the camera-center RMS residual divided by the RMS radius of the calibrated camera centers exceeds 0.1, or if any camera rotation error exceeds 10 degrees. All 2,150 evaluation frames passed. The online preparation path retains the rank and scale checks but does not reject frames based on the two residual thresholds.
+The [MVGT builder](../data_prep/README.md#mvgt) checks the rank of both mean-centered camera layouts (at least 2) and requires a finite, positive similarity scale. Before candidate generation, the [offline verifier](../scope/geometry/validation.py) also requires:
+
+- Camera-center RMS residual divided by the RMS radius of the calibrated camera centers ≤ 0.1.
+- Rotation error ≤ 10° for **each** of the six cameras.
+
+The builder records each sample ID and its alignment or rejection reason in `alignment.jsonl`. It skips rejected frames, continues checking the split, and exits with a nonzero status if any alignment failed. Recheck a log without running Pi3X:
+
+~~~bash
+scope-verify-alignment frames/mvgt/Commons/test/alignment.jsonl
+~~~
+
+For original Pi3X caches, pass a directory of NPZ files containing the scalar JSON field `geometry_alignment_json`. For example, to check all four evaluation scenes together:
+
+~~~bash
+scope-verify-alignment path/to/pi3x/cache --expect 2150
+~~~
+
+The command reports failures and the maximum accepted residuals. Empty inputs, duplicate IDs, rejected frames or a count mismatch return a nonzero status. The replay checks stored alignment statistics; it does not refit poses or recompute ranks. All 2,150 evaluation frames passed. Older prepared tensor files without alignment diagnostics require fresh MVGT preparation.
+
+The online reconstruction path keeps the rank and scale checks. It does not run the offline residual verifier or write an alignment log.
 
 ## GFIE
 

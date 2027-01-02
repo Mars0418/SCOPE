@@ -22,6 +22,12 @@ Extract [MVGT](https://www3.cs.stonybrook.edu/~cvl/multiview_gte.html) with Data
 python data_prep/prepare_mvgt.py --root datasets/MVGT --config configs/mvgt.yaml --fold Commons --split test --pi3x models/pi3x/model.safetensors --retinaface models/detection_Resnet50_Final.pth --output frames/mvgt/Commons/test "${common[@]}"
 ~~~
 
+The MVGT builder validates each Pi3X alignment before generating candidates. [Recheck the alignment log](../docs/preparation.md#offline-mvgt-alignment-validation) on CPU:
+
+~~~bash
+scope-verify-alignment frames/mvgt/Commons/test/alignment.jsonl
+~~~
+
 ## EgoBody-10
 
 Where is the headset wearer looking? EgoBody-10 pairs a HoloLens 2 gaze ray with synchronized external Kinect views in ten rooms. The repository includes the [frame selection](egobody10/selection.json.gz), [Python builder](egobody10/build.py) and [C++ ray–mesh intersection code](egobody10/mesh.cpp). Only the original licensed EgoBody archives need to be obtained separately to build the benchmark.

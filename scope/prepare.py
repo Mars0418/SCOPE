@@ -14,11 +14,11 @@ from .conditioning import fuse_views, head_condition, local_frame, undistort_pix
 from .datasets.gfie import gfie_rows
 from .encoders import Encoders, resize_rgb, undistort
 from .geometry.candidates import ray_select
-from .geometry.multiview import rasterize_depth, supported, voxel_points
+from .geometry.multiview import AlignmentError, rasterize_depth, supported, voxel_points
 from .geometry.projection import camera_project, sample_maps
 
 
-def geometry(views, images, K, poses, root, scale, pi):
+def geometry(views, images, K, poses, root, scale, pi, *, offline_alignment=None):
     if all("depth" in v for v in views):
         depths, clouds = [], []
         for v, im, k, pose in zip(views, images, K, poses):
@@ -54,6 +54,11 @@ def geometry(views, images, K, poses, root, scale, pi):
     kn[:, 1] *= 336 / 448
     kn = kn.astype(np.float32)
     g = reconstruct(pi, native, kn, poses)
+    if offline_alignment is not None:
+        from .geometry.validation import verify_alignment
+
+        offline_alignment.update(g["alignment"])
+        verify_alignment(offline_alignment)
     valid = g["valid"] & np.isfinite(g["points"]).all(-1)
     keep = supported(g["points"], valid, kn, poses)
     cloud = voxel_points(g["points"][keep], scale * 0.002)
@@ -64,7 +69,7 @@ def geometry(views, images, K, poses, root, scale, pi):
     return cloud, depths
 
 
-def prepare(row, root, encoders):
+def prepare(row, root, encoders, *, offline_alignment=None):
     views = row["views"]
     n = len(views)
     if not 1 <= n <= 6:
@@ -141,7 +146,9 @@ def prepare(row, root, encoders):
 
         cloud, depths, full = kinect_geometry(views, root)
     else:
-        cloud, depths = geometry(views, originals, K, poses, root, scale, encoders.pi)
+        cloud, depths = geometry(
+            views, originals, K, poses, root, scale, encoders.pi, offline_alignment=offline_alignment
+        )
         full = cloud
     if not len(cloud):
         raise ValueError("Empty observed surface")
@@ -240,10 +247,27 @@ def main(dataset=None):
         rows = gfie_rows(a.root, a.gfie) if a.gfie else map(json.loads, a.manifest.open())
     encoders = Encoders(a)
     a.output.mkdir(parents=True, exist_ok=False)
+    rejected = 0
+    log = a.output / "alignment.jsonl"
     for i, row in enumerate(rows):
         if a.limit is not None and i >= a.limit:
             break
-        x = prepare(row, a.root, encoders)
+        if dataset == "mvgt":
+            alignment = {}
+            try:
+                x = prepare(row, a.root, encoders, offline_alignment=alignment)
+            except AlignmentError as exc:
+                with log.open("a") as stream:
+                    print(json.dumps(dict(sample_id=row["sample_id"], error=str(exc))), file=stream)
+                rejected += 1
+                continue
+            with log.open("a") as stream:
+                record = dict(sample_id=row["sample_id"], alignment=alignment)
+                print(json.dumps(record, allow_nan=False), file=stream)
+        else:
+            x = prepare(row, a.root, encoders)
         np.savez_compressed(a.output / f"{i:07}.npz", **x)
         meta = dict(row.get("labels", {}), sample_id=row["sample_id"])
         (a.output / f"{i:07}.json").write_text(json.dumps(meta, allow_nan=False))
+    if rejected:
+        raise SystemExit(f"Rejected {rejected} MVGT alignments; see {log}")
