@@ -32,4 +32,4 @@ package-dir = {scope_cli = "scripts"}
 line-length = 100
 
 [tool.setuptools.package-data]
-scope = ["weights.json"]
+scope = ["weights.json", "geometry/pair_count.cpp"]

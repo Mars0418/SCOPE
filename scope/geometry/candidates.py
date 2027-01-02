@@ -1,6 +1,8 @@
 """Sample surface candidates near gaze rays with a fixed budget."""
 
+import ctypes
 import hashlib
+from pathlib import Path
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -14,6 +16,24 @@ RAY = dict(
     rays_per_round=2000,
     max_rounds=20,
 )
+
+
+def _load_counter():
+    library = Path(__file__).with_name("pair_count.so")
+    if not library.is_file():
+        return None
+    fn = ctypes.CDLL(str(library)).count_pairs
+    array = np.ctypeslib.ndpointer
+    fn.argtypes = [
+        array(np.int64, ndim=2, flags="C_CONTIGUOUS"), ctypes.c_int64,
+        array(np.float64, ndim=1, flags="C_CONTIGUOUS"), ctypes.c_double,
+        ctypes.c_int64, array(np.int64, ndim=1, flags="C_CONTIGUOUS"),
+    ]
+    fn.restype = None
+    return fn
+
+
+_native_counter = _load_counter()
 
 
 def count_occluders(pairs, distances, margin):
@@ -43,7 +63,15 @@ def visible_ids(cloud, eye, scale, ids, cone_deg=1.0, margin=0.02, rank=3, _prec
         t, u = _precomputed
     chord = 2 * np.sin(np.deg2rad(cone_deg) / 2)
     pairs = cKDTree(u).query_pairs(chord, eps=0, output_type="ndarray")
-    count = count_occluders(pairs, t, margin * scale)
+    if _native_counter is None:
+        count = count_occluders(pairs, t, margin * scale)
+    else:
+        # Only the threshold matters: the native kernel saturates at rank.
+        count = np.zeros(len(t), dtype=np.int64)
+        _native_counter(
+            np.ascontiguousarray(pairs, dtype=np.int64), len(pairs),
+            np.ascontiguousarray(t, dtype=np.float64), float(margin * scale), rank, count,
+        )
     keep = count < rank
     return (ids[keep], dict(pool=int(len(ids)), visible=int(keep.sum())))
 

@@ -11,6 +11,21 @@ git -C ../gaze3d lfs pull --include='checkpoints/gat_stwsge_gaze360_gf.ckpt'
 
 The GaT checkout needs Git LFS. Supply the actual checkpoint file. SigLIP2 loads from its upstream model ID, or use `--siglip` with a local Transformers snapshot. See [upstream notices](third-party.md).
 
+## Candidate generation
+
+For the timed Linux implementation, run this command from the repository root after editable installation, before starting Python:
+
+~~~bash
+g++ -O3 -shared -fPIC -fno-fast-math -ffp-contract=off scope/geometry/pair_count.cpp -o scope/geometry/pair_count.so
+python -c "from scope.geometry.candidates import _native_counter; assert _native_counter is not None"
+~~~
+
+Both paths enumerate angular neighbors with SciPy. The C++ kernel stops incrementing each count at the rejection threshold. Without the shared library, NumPy counts all qualifying neighbors and applies the same threshold. Remove the library and restart Python to use NumPy. An incompatible library must be removed or rebuilt.
+
+## Offline MVGT alignment validation
+
+During offline cache construction, both centered camera sets must have rank at least two and the fitted scale must be finite and positive. We also reject alignments if the camera-center RMS residual divided by the RMS radius of the calibrated camera centers exceeds 0.1, or if any camera rotation error exceeds 10 degrees. All 2,150 evaluation frames passed. The online preparation path retains the rank and scale checks but does not reject frames based on the two residual thresholds.
+
 ## GFIE
 
 Point the command at a local dataset containing CameraKinect.npy, test_annotation.txt, rgb/test/scene*/0000.jpg and depth/test/scene*/0000.npy. Keep the original frame numbering. The annotation reader uses the head box and annotated eye for input. Target positions are saved separately for scoring.

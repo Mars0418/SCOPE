@@ -70,6 +70,8 @@ conda activate scope
 python -m pip install -e '.[demo,preparation]'
 ```
 
+For the accelerated candidate generator used in timing experiments, [build the optional C++ counter](docs/preparation.md#candidate-generation) after editable installation. Otherwise SCOPE uses NumPy.
+
 ### 2. SCOPE Checkpoints
 
 The [complete ZIP](https://github.com/Mars0418/SCOPE/releases/latest/download/SCOPE.zip) and [tar.gz](https://github.com/Mars0418/SCOPE/releases/latest/download/SCOPE.tar.gz) include all 20 trained scorers. Each checkpoint contains only the scorer weights. The frozen encoders are distributed separately.
